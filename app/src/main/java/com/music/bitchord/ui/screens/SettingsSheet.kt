@@ -620,7 +620,7 @@ fun SettingsScreen(
                     SettingsRow(
                         icon = SfIcons.FileDownload,
                         title = "Check for updates",
-                        subtitle = "Download signed updates from Naad on GitHub",
+                        subtitle = stringResource(R.string.naad_installed_version, com.music.bitchord.BuildConfig.VERSION_NAME, com.music.bitchord.BuildConfig.VERSION_CODE),
                         onClick = onCheckForUpdates,
                     )
                 }

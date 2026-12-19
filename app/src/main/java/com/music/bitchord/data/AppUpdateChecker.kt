@@ -121,7 +121,13 @@ object AppUpdateChecker {
     )
 
     suspend fun check() {
-        // Checks are initiated by the user in Settings.
+        try {
+            checkNaadRelease()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Stay quiet on launch if offline. The manual check reports errors.
+        }
     }
 
     suspend fun checkNaadRelease(): Boolean = withContext(Dispatchers.IO) {
