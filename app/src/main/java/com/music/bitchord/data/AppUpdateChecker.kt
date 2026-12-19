@@ -2,6 +2,7 @@ package com.music.bitchord.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -85,7 +86,6 @@ object AppUpdateChecker {
      * transferred repo's old address on to its new one, so after the move both
      * may answer with the same releases. Either way the newest version wins.
      */
-    private val RELEASE_REPOS = listOf("TeamBitChord/BitChord", "kushagrasinghx/BitChord")
 
     private fun releasesUrl(repo: String) = "https://api.github.com/repos/$repo/releases"
     private fun latestReleaseUrl(repo: String) = "${releasesUrl(repo)}/latest"
@@ -120,28 +120,39 @@ object AppUpdateChecker {
         val asset: UpdateAsset?,
     )
 
-    suspend fun check() = withContext(Dispatchers.IO) {
-        if (!com.music.bitchord.NaadSecurityPolicy.selfUpdatesEnabled) return@withContext
-        runCatching {
-            val prefix = BuildConfig.UPDATE_APK_PREFIX
-            val abis = Build.SUPPORTED_ABIS.toList()
-            val isTv = prefix == TV_APK_PREFIX
-            val candidate = newest(RELEASE_REPOS.map { repo -> candidateFrom(repo, isTv, abis, prefix) })
-                ?: return@runCatching
-            val release = candidate.release
-            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
-            val asset = candidate.asset
-            if (isNewer(candidate.version, BuildConfig.VERSION_NAME)) {
-                _available.value = UpdateInfo(
-                    version = candidate.version,
-                    releaseUrl = url,
-                    apkUrl = asset?.url,
-                    apkSha256 = asset?.sha256,
-                    apkSize = asset?.size,
-                    notes = release["body"]?.jsonPrimitive?.contentOrNull,
-                )
-            }
+    suspend fun check() {
+        // Checks are initiated by the user in Settings.
+    }
+
+    suspend fun checkNaadRelease(): Boolean = withContext(Dispatchers.IO) {
+        _available.value = null
+        val repo = "Sanjaysai1702/Naad"
+        val request = Request.Builder().url(recentReleasesUrl(repo)).build()
+        val releases = Http.client.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "GitHub returned HTTP ${response.code}" }
+            json.parseToJsonElement(requireNotNull(response.body).string()).jsonArray
         }
+        val tagPattern = Regex("v[0-9]+\\.[0-9]+\\.[0-9]+-naad\\.([0-9]+)")
+        val newest = releases.mapNotNull { it as? JsonObject }.mapNotNull { release ->
+            if (release["draft"]?.jsonPrimitive?.contentOrNull != "false") return@mapNotNull null
+            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val number = tagPattern.matchEntire(tag)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+            val assetName = "Naad-Android-${tag.substringBefore("-naad.")}.apk"
+            val asset = (release["assets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+                .singleOrNull { it["name"]?.jsonPrimitive?.contentOrNull == assetName } ?: return@mapNotNull null
+            val url = "https://github.com/$repo/releases/download/$tag/$assetName"
+            if (asset["browser_download_url"]?.jsonPrimitive?.contentOrNull != url) return@mapNotNull null
+            val digest = asset["digest"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            if (!digest.matches(Regex("sha256:[0-9a-fA-F]{64}"))) return@mapNotNull null
+            val size = asset["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+                ?.takeIf { it in 1..(500L * 1024 * 1024) } ?: return@mapNotNull null
+            number to UpdateInfo(tag.removePrefix("v"), "https://github.com/$repo/releases/tag/$tag",
+                url, digest.removePrefix("sha256:").lowercase(), size, release["body"]?.jsonPrimitive?.contentOrNull)
+        }.maxByOrNull { it.first }
+        check(newest != null) { "GitHub has no verified Naad APK." }
+        if (newest.first <= BuildConfig.VERSION_CODE) return@withContext false
+        _available.value = newest.second
+        true
     }
 
     /**
@@ -518,17 +529,32 @@ object AppUpdateChecker {
         // and TV dialogs call this straight from a click handler, so an
         // exception here would crash the app (e.g. a dev build offered the
         // release package).
-        val archive = runCatching { context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
+        val archive = runCatching {
+            val pm = context.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+            val candidate = pm.getPackageArchiveInfo(file.absolutePath, flags)
+            val installed = pm.getPackageInfo(context.packageName, flags)
+            if (candidate == null || candidate.packageName != installed.packageName) null
+            else {
+                val nextCode = if (Build.VERSION.SDK_INT >= 28) candidate.longVersionCode else candidate.versionCode.toLong()
+                val oldCode = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode else installed.versionCode.toLong()
+                val nextSigners = if (Build.VERSION.SDK_INT >= 28) candidate.signingInfo?.apkContentsSigners else candidate.signatures
+                val oldSigners = if (Build.VERSION.SDK_INT >= 28) installed.signingInfo?.apkContentsSigners else installed.signatures
+                candidate.takeIf {
+                    nextCode > oldCode && !nextSigners.isNullOrEmpty() &&
+                        nextSigners.toSet() == oldSigners?.toSet()
+                }
+            }
+        }.getOrNull()
         if (!isExpectedPackage(archive?.packageName, context.packageName)) {
             file.delete()
-            _download.value = DownloadState.Failed("Downloaded APK is not ${context.packageName}")
+            _download.value = DownloadState.Failed("Downloaded APK has the wrong package, signing key, or build number.")
             return
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         context.startActivity(
             Intent(Intent.ACTION_INSTALL_PACKAGE)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
-                .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
                 .putExtra(Intent.EXTRA_RETURN_RESULT, true)
                 .addFlags(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or

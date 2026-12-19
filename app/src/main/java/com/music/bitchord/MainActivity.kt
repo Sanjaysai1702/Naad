@@ -957,6 +957,7 @@ private fun BitChordApp(
     // doesn't bring it back — only a fresh launch does.
     var updateDialogShown by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+    var checkingNaadUpdate by remember { mutableStateOf(false) }
     val updateAvailable by viewModel.updateAvailable.collectAsStateWithLifecycle()
 
     /**
@@ -3365,6 +3366,24 @@ private fun BitChordApp(
                                 SettingsScreen(
                                     section = (pageRoute as? AppRoute.SettingsSection)?.category,
                                     onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+                                    onCheckForUpdates = {
+                                        if (!checkingNaadUpdate) {
+                                            checkingNaadUpdate = true
+                                            showQueueNotice("Checking for Naad updates…")
+                                            playerSheetScope.launch {
+                                                try {
+                                                    if (AppUpdateChecker.checkNaadRelease()) showUpdateDialog = true
+                                                    else showQueueNotice("Naad is up to date")
+                                                } catch (error: kotlinx.coroutines.CancellationException) {
+                                                    throw error
+                                                } catch (_: Exception) {
+                                                    showQueueNotice("Could not check for updates. Try again later.")
+                                                } finally {
+                                                    checkingNaadUpdate = false
+                                                }
+                                            }
+                                        }
+                                    },
                                     onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                                     windowWidth = windowWidth,
                                     signedIn = signedIn,
@@ -6814,6 +6833,15 @@ private fun UpdateDialogHost(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val download by AppUpdateChecker.download.collectAsStateWithLifecycle()
+    var openInstallerWhenReady by remember { mutableStateOf(false) }
+    LaunchedEffect(download, openInstallerWhenReady) {
+        val ready = download as? AppUpdateChecker.DownloadState.Ready
+        if (ready != null && openInstallerWhenReady) {
+            openInstallerWhenReady = false
+            AppUpdateChecker.installApk(context, ready.file)
+        }
+    }
     UpdateAvailableDialog(
         version = update.version,
         notes = update.notes,
@@ -6824,6 +6852,7 @@ private fun UpdateDialogHost(
         onDismiss = onClose,
         onDownload = {
             if (update.apkUrl != null) {
+                openInstallerWhenReady = true
                 AppUpdateChecker.startDownload(context)
             } else {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))

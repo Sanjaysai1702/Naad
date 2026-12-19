@@ -227,6 +227,7 @@ fun SettingsScreen(
     section: SettingsCategory? = null,
     /** Opens one category as a page of its own. */
     onOpenSection: (SettingsCategory) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
 ) {
@@ -615,6 +616,14 @@ fun SettingsScreen(
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).
             if (!searching) {
+                SettingsGroup {
+                    SettingsRow(
+                        icon = SfIcons.FileDownload,
+                        title = "Check for updates",
+                        subtitle = "Download signed updates from Naad on GitHub",
+                        onClick = onCheckForUpdates,
+                    )
+                }
                 SettingsCategoryList(onOpen = onOpenSection)
                 if (watchAvailable) {
                     SettingsGroup {
