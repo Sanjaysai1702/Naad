@@ -1,7 +1,7 @@
 # Naad Android security checklist
 
 - Android cleartext policy is disabled and the network security config disallows cleartext. Confirm HTTP requests fail on a device, including through third-party and native libraries.
-- Android automatic backup and in-app APK installation are disabled in this source. Verify the merged release manifest and device transfer behavior.
+- Android automatic backup is disabled. Naad checks GitHub release metadata, download size, SHA-256, package ID, signing certificate and increasing version code before handing updates to Android for user confirmation. Build 55 retains the build 54 signing identity for compatibility. Keep the original signing key private.
 - The Google WebView login is disabled. A supported browser-based OAuth integration and fail-closed migration of existing credentials are pending. Other integration token stores have not been audited.
 - Connect to PC is disabled, including startup from a previously enabled preference. Upstream supports pairing, but transport TLS and certificate trust between the phone and desktop still need implementation and tests.
 - YouTube playlist import already requires HTTPS, an exact recognized host, no credentials or custom port, and a valid playlist ID. Other input paths still need review.

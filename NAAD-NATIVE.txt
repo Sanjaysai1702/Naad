@@ -4,6 +4,6 @@ Upstream commit: 99f43f42ae37dedf3f5f021b1ede437662198f7b
 License: LICENSE
 
 Local build: set ANDROID_HOME to the installed SDK, then run gradlew.bat :app:assembleProdDebug.
-The APK is a separately installable Naad build with package com.naad.bitchord.
+The current phone package is com.naad.app. Updates require the same signing identity as the installed APK.
 Android Auto manifest registration was removed. Shared media session code is retained.
 The native opening uses the original Naad mark and launch timing. The original web splash is intact in the parent project.

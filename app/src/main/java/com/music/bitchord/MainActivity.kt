@@ -1071,11 +1071,10 @@ private fun BitChordApp(
     val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
     val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
     val likeStatusOf: (Song) -> LikeStatus = { song ->
-        val uri = song.localUri
         when {
             // Device files and downloaded non-YouTube sources use the offline liked list.
             song.usesDeviceLikes(signedIn) ->
-                if (uri != null && uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+                if (OfflinePlaylists.likeKey(song) in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
             else -> likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT
         }
     }
@@ -1115,6 +1114,10 @@ private fun BitChordApp(
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by com.music.bitchord.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val deviceLikes = offlinePlaylists.first { it.isLiked }.let {
+        ShelfItem(title = it.title, subtitle = stringResource(R.string.local_playlist_subtitle, it.songs.size),
+            thumbnailUrl = it.songs.firstOrNull()?.thumbnailUrl, videoId = null, browseId = it.browseId)
+    }
     val localPlaylistItems = localPlaylists.map { playlist ->
         ShelfItem(
             title = playlist.title,
@@ -1132,7 +1135,7 @@ private fun BitChordApp(
     val downloadIdFor: (String?) -> String? = { id ->
         id?.let { Downloads.recordIdOf(it) ?: it }?.takeIf { it in savedCollections }
     }
-    LaunchedEffect(savedDownloads, savedCollections, topDetail?.browseId) {
+    LaunchedEffect(savedDownloads, savedCollections, topDetail?.browseId, localPlaylists) {
         val openPage = topDetail ?: return@LaunchedEffect
         val open = openPage.browseId
         // A downloaded playlist's page is a snapshot of the same folder and goes
@@ -3996,6 +3999,7 @@ private fun BitChordApp(
                                     onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                     onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                     replay = {
+                                        com.music.bitchord.ui.screens.LibraryTools(play)
                                         LibraryReplayEntry(
                                             cards = replayCards,
                                             loading = replay.loading,
@@ -4014,7 +4018,7 @@ private fun BitChordApp(
                                     pullState = libraryPull,
                                     contentPadding = listPadding,
                                     links = libraryLinks(),
-                                    deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                    deviceItems = listOf(deviceLikes) + libraryDeviceItems(downloadedReleases) + localPlaylistItems,
                                 )
                             }
                         }
@@ -4606,6 +4610,11 @@ private fun BitChordApp(
             }
         }
 
+        var showTrackTools by remember { mutableStateOf(false) }
+        if (showTrackTools && controller != null) {
+            com.music.bitchord.playback.TrackToolsDialog(controller) { showTrackTools = false }
+        }
+
         // ---- Long-press track actions ----
         // One body for every frame the track menu comes in: the panel hung off
         // a ⋮ or the player's ⋯, and the one a held row lifts into. Every
@@ -4858,7 +4867,7 @@ private fun BitChordApp(
                         viewModel.removeFromPlaylist(it.browseId, song)
                     }
                 } ?: detail?.browseId
-                    ?.takeIf { !fromPlayer && song.localUri != null && OfflinePlaylists.isOfflinePlaylist(it) }
+                    ?.takeIf { !fromPlayer && OfflinePlaylists.isOfflinePlaylist(it) }
                     ?.let { id ->
                         {
                             songActions = null
@@ -4917,6 +4926,9 @@ private fun BitChordApp(
                 // looked up as the menu opens — see `needsLinks` above.
                 resolvingLinks = if (fromPlayer && !fromQueue) linksLoading else needsLinks && menuLinksLoading,
                 showSleepTimer = fromPlayer && !fromQueue,
+                onTrackTools = if (fromPlayer && !fromQueue && controller?.isCurrentMediaItemSeekable == true) {
+                    { songActions = null; showTrackTools = true }
+                } else null,
                 // Offered for every playing track with a YouTube upload
                 // behind it, not only for one an upgrade visibly swapped:
                 // a source ranked above YouTube can be playing its own

@@ -21,15 +21,11 @@ buildscript {
          * ART's verifier rejects the whole class for that, so the dev build died
          * with a VerifyError the moment the player composed. The JVM bytecode
          * kotlinc produces is valid — the fault is entirely in the dex lowering,
-         * and it is fixed as of 8.11.32. 8.13.x is the newest 8.x line, and also
-         * the first to read Kotlin 2.3 @Metadata: 8.10.9 caps out at 2.2.0 and
-         * warns "malformed kotlin.Metadata" on every class this project compiles.
-         *
-         * Only debug dexing is affected — release-mode allocation keeps the
-         * palette in place, which is why prod builds were fine and only dev
-         * crashed. Removable once AGP itself bundles something past 8.11.32.
+         * and it is fixed as of 8.11.32. Kotlin 2.4 also requires R8 9.1.29
+         * or later. Keep the override until the bundled version supports
+         * the Kotlin metadata used by the app and its dependencies.
          */
-        classpath("com.android.tools:r8:8.13.23")
+        classpath("com.android.tools:r8:9.6.3")
     }
 }
 /*

@@ -575,7 +575,7 @@ object TrackMatcher {
      * matras), and dropping those would make different words equal. Queries
      * keep the accents; this is never sent anywhere.
      */
-    internal fun foldLatin(text: String): String = buildString(text.length) {
+    fun foldLatin(text: String): String = buildString(text.length) {
         text.forEach { c ->
             when {
                 c == 'ı' -> append('i')

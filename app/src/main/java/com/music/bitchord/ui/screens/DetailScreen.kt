@@ -489,7 +489,10 @@ fun DetailScreen(
     // rest of the page. Null on any page that is itself a reading of this
     // device — the Downloads folder, one downloaded playlist — where every row
     // qualifies and the badge would be decoration rather than information.
-    val downloadedTint = palette.accent.takeUnless { page.browseId.startsWith("local:") }
+    val downloadedTint = palette.accent.takeUnless {
+        page.browseId.startsWith("local:") && !page.browseId.startsWith("local:playlist:") &&
+            !com.music.bitchord.data.OfflinePlaylists.isLikedPage(page.browseId)
+    }
 
     // Animated cover art on the header, the same feature the player has.
     // Albums only: a playlist's artwork is a collage and an artist page's is a
@@ -612,6 +615,12 @@ fun DetailScreen(
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
                     )
                 }
+            }
+
+            if (folder == null && !isArtist && (page.type == BrowseType.PLAYLIST ||
+                    com.music.bitchord.data.OfflinePlaylists.isOfflinePlaylist(page.browseId) ||
+                    page.browseId.startsWith("local:playlist:"))) {
+                item(key = "playlist-tools") { PlaylistTools(page.browseId, rawSongs) }
             }
 
             if (searching) {

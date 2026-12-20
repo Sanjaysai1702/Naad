@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import com.music.bitchord.data.model.usesDeviceLikes
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,7 +21,8 @@ import org.json.JSONObject
  * Playlists tab — the offline player's own playlists, which never touch the
  * account. [LIKED_ID] is always there and always first.
  *
- * Tracks are held by [Song.localUri], the one thing about a file that the
+ * Files are held by [Song.localUri]. Stream likes use their stable video ID.
+ * A file's URI is the one thing that the
  * folder, the player and a download all agree on. A track's row is kept whole
  * so the page can be drawn without listing the device first; whether the file
  * is still there is asked when the page is read (see
@@ -31,6 +33,7 @@ data class OfflinePlaylist(
     val title: String,
     /** In the order they were added; the newest like first for [LIKED_ID]. */
     val songs: List<Song>,
+    val deletedAt: Long? = null,
 ) {
     val browseId: String get() = OfflinePlaylists.PREFIX + id
     val isLiked: Boolean get() = id == OfflinePlaylists.LIKED_ID
@@ -67,19 +70,26 @@ object OfflinePlaylists {
 
     private val _liked = MutableStateFlow<Set<String>>(emptySet())
 
-    /** The [Song.localUri]s in [LIKED_ID], for a heart to be drawn without a scan. */
+    private val _deleted = MutableStateFlow<List<OfflinePlaylist>>(emptyList())
+    val deleted = _deleted.asStateFlow()
+    private val snapshots = MutableStateFlow<List<OfflinePlaylist>?>(null)
+
+    /** A stream keeps the same heart before and after downloading. */
+    fun likeKey(song: Song): String = when {
+        song.usesDeviceLikes() || song.videoId.isBlank() -> song.localUri.orEmpty()
+        else -> "id:" + song.videoId
+    }
+
     val liked: StateFlow<Set<String>> = _liked.asStateFlow()
 
     fun init(context: Context, likedTitle: String) {
         if (this::prefs.isInitialized) return
         this.likedTitle = likedTitle
         prefs = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        publish(load())
-        // Everything after what was just read, however soon it comes: a like
-        // made before this collector is up is still the newest state when it is.
-        val loaded = _playlists.value
+        val loaded = load()
+        publish(loaded, save = loaded.any { it.deletedAt != null && !canRestorePlaylist(it.deletedAt) })
         io.launch {
-            playlists.filter { it !== loaded }.conflate().collect { persist(it) }
+            snapshots.filterNotNull().conflate().collect { persist(it) }
         }
     }
 
@@ -92,17 +102,17 @@ object OfflinePlaylists {
         return _playlists.value.firstOrNull { it.id == id }
     }
 
-    fun isLiked(song: Song): Boolean = song.localUri?.let { it in _liked.value } == true
+    fun isLiked(song: Song): Boolean = likeKey(song) in _liked.value
 
-    /** Likes or unlikes a device file; returns whether it is liked now. */
+    /** Toggle the device's heart for a stream or file. */
     fun toggleLike(song: Song): Boolean {
-        val key = song.localUri ?: return false
+        val key = likeKey(song).ifBlank { return false }
         var nowLiked = false
         mutate { list ->
             nowLiked = key !in _liked.value
             list.map { playlist ->
                 if (!playlist.isLiked) return@map playlist
-                val rest = playlist.songs.filterNot { it.localUri == key }
+                val rest = playlist.songs.filterNot { likeKey(it) == key }
                 playlist.copy(songs = if (nowLiked) listOf(song.stored()) + rest else rest)
             }
         }
@@ -112,7 +122,7 @@ object OfflinePlaylists {
     /** A new, empty playlist — or one holding [songs], when it was made to take them. */
     fun create(title: String, songs: List<Song> = emptyList()): OfflinePlaylist {
         val playlist = OfflinePlaylist(
-            id = "p" + System.currentTimeMillis().toString(36),
+            id = "p" + java.util.UUID.randomUUID(),
             title = title.trim(),
             songs = songs.filter { it.localUri != null }.distinctBy { it.localUri }.map { it.stored() },
         )
@@ -133,8 +143,8 @@ object OfflinePlaylists {
         mutate { list ->
             list.map { playlist ->
                 if (playlist.id !in ids) return@map playlist
-                val known = playlist.songs.mapTo(HashSet()) { it.localUri }
-                val fresh = incoming.filter { known.add(it.localUri) }.map { it.stored() }
+                val known = playlist.songs.mapTo(HashSet()) { likeKey(it) }
+                val fresh = incoming.filter { known.add(likeKey(it)) }.map { it.stored() }
                 if (fresh.isEmpty()) {
                     alreadyThere++
                     return@map playlist
@@ -149,9 +159,9 @@ object OfflinePlaylists {
 
     fun remove(browseId: String, song: Song) {
         val id = browseId.removePrefix(PREFIX)
-        val key = song.localUri ?: return
+        val key = likeKey(song).ifBlank { return }
         mutate { list ->
-            list.map { if (it.id == id) it.copy(songs = it.songs.filterNot { s -> s.localUri == key }) else it }
+            list.map { if (it.id == id) it.copy(songs = it.songs.filterNot { s -> likeKey(s) == key }) else it }
         }
     }
 
@@ -165,19 +175,31 @@ object OfflinePlaylists {
     fun delete(browseId: String) {
         val id = browseId.removePrefix(PREFIX)
         if (id == LIKED_ID) return
-        mutate { list -> list.filterNot { it.id == id } }
+        mutate { list -> list.map { if (it.id == id) it.copy(deletedAt = System.currentTimeMillis()) else it } }
+    }
+
+    fun restore(id: String) = synchronized(lock) {
+        val row = _deleted.value.firstOrNull { it.id == id && canRestorePlaylist(it.deletedAt) }
+        publish(_playlists.value + _deleted.value.map { if (it == row) it.copy(deletedAt = null) else it })
+    }
+
+    fun prune() = synchronized(lock) {
+        if (_deleted.value.any { !canRestorePlaylist(it.deletedAt) }) publish(_playlists.value + _deleted.value)
     }
 
     private inline fun mutate(change: (List<OfflinePlaylist>) -> List<OfflinePlaylist>) {
-        synchronized(lock) { publish(change(_playlists.value)) }
+        synchronized(lock) { publish(change(_playlists.value) + _deleted.value) }
     }
 
     /** Sets the list and the liked set together, Liked pinned first. */
-    private fun publish(list: List<OfflinePlaylist>) {
+    private fun publish(all: List<OfflinePlaylist>, save: Boolean = true) {
+        val list = all.filter { it.deletedAt == null }
+        _deleted.value = all.filter { !it.isLiked && canRestorePlaylist(it.deletedAt) }
         val liked = list.firstOrNull { it.isLiked } ?: OfflinePlaylist(LIKED_ID, likedTitle, emptyList())
         val ordered = listOf(liked.copy(title = likedTitle)) + list.filterNot { it.isLiked }
         _playlists.value = ordered
-        _liked.value = liked.songs.mapNotNullTo(HashSet()) { it.localUri }
+        _liked.value = liked.songs.mapTo(HashSet()) { likeKey(it) }
+        if (save) snapshots.value = ordered + _deleted.value
     }
 
     /**
@@ -187,6 +209,7 @@ object OfflinePlaylists {
      */
     private fun Song.stored(): Song = Song(
         videoId = videoId,
+        isVideo = isVideo,
         title = title,
         artist = artist,
         thumbnailUrl = thumbnailUrl,
@@ -210,6 +233,7 @@ object OfflinePlaylists {
                 val songs = obj.getJSONArray("songs")
                 OfflinePlaylist(
                     id = obj.getString("id"),
+                    deletedAt = obj.optLong("deletedAt").takeIf { it > 0 },
                     title = obj.optString("title"),
                     songs = (0 until songs.length()).mapNotNull { songFrom(songs.getJSONObject(it)) },
                 )
@@ -230,6 +254,7 @@ object OfflinePlaylists {
                     JSONObject()
                         .put("id", playlist.id)
                         .put("title", playlist.title)
+                        .putOpt("deletedAt", playlist.deletedAt)
                         .put("songs", songs),
                 )
             }
@@ -239,6 +264,7 @@ object OfflinePlaylists {
 
     private fun Song.toJson(): JSONObject = JSONObject().apply {
         put("videoId", videoId)
+        put("isVideo", isVideo)
         put("title", title)
         put("artist", artist)
         putOpt("thumbnailUrl", thumbnailUrl)
@@ -255,9 +281,10 @@ object OfflinePlaylists {
 
     private fun songFrom(obj: JSONObject): Song? {
         fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
-        val uri = obj.text("localUri") ?: return null
+        val uri = obj.text("localUri")
         return Song(
-            videoId = obj.text("videoId") ?: uri,
+            videoId = obj.text("videoId") ?: uri ?: return null,
+            isVideo = obj.optBoolean("isVideo"),
             title = obj.optString("title"),
             artist = obj.optString("artist"),
             thumbnailUrl = obj.text("thumbnailUrl"),

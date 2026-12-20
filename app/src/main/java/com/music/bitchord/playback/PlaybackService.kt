@@ -1336,6 +1336,7 @@ class PlaybackService : MediaLibraryService() {
          * on the audio, which is what the media notification shows too.
          */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) reconnectJob?.cancel()
             // A pause or resume the listener asked for, or one that arrived
             // from a headset, the notification or audio focus. The queue
             // running out is not a pause: the next track is about to arrive.
@@ -1383,6 +1384,8 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            TrackTools.loop.value = null
+            reconnectJob?.cancel()
             invalidateQueueUndo()
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
@@ -1712,6 +1715,8 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        scope.launch { TrackTools.follow { player } }
+        scope.launch { OutputProfiles.follow(this@PlaybackService) }
 
         if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
             com.music.bitchord.data.innertube.Innertube.cookie = com.music.bitchord.auth.AuthStore(this).cookie
@@ -1801,10 +1806,13 @@ class PlaybackService : MediaLibraryService() {
                     publishWidgetState()
                 }
         }
-        // A device file's heart, liked from the app, the notification or a widget.
+        // Include the identity so a new song can refresh the widget even when its heart is the same.
         scope.launch {
             OfflinePlaylists.liked
-                .map { liked -> player?.currentMediaItem?.toSong()?.localUri?.let { it in liked } }
+                .map { liked ->
+                    val key = player?.currentMediaItem?.toSong()?.let(OfflinePlaylists::likeKey)
+                    key to (key != null && key in liked)
+                }
                 .distinctUntilChanged()
                 .collectLatest {
                     refreshCustomLayouts()
@@ -5082,6 +5090,7 @@ class PlaybackService : MediaLibraryService() {
      * that fails the same way every time stops rather than loops. Reset when
      * the queue genuinely moves on, not when a track merely re-prepares.
      */
+    private var reconnectJob: Job? = null
     private val recoveries = mutableMapOf<String, Int>()
 
     /**
@@ -5153,6 +5162,7 @@ class PlaybackService : MediaLibraryService() {
                 isNetwork: Boolean,
                 bytesTransferred: Int,
             ) {
+                if (isNetwork) com.music.bitchord.data.MonthlyAudio.streamed(bytesTransferred)
                 bytes.addAndGet(bytesTransferred.toLong())
                 delegate.transferListener?.onBytesTransferred(source, dataSpec, isNetwork, bytesTransferred)
             }
@@ -5201,6 +5211,27 @@ class PlaybackService : MediaLibraryService() {
         if (error.cause is ManifestSourceRequired &&
             replayAsManifest(player, item, uri, position, beforeRead = true)
         ) return
+        reconnectJob?.cancel()
+        // Keep the queue and cached audio intact while the phone has no network.
+        if (shouldWaitForNetwork(error.errorCode, uri?.scheme, player.playWhenReady) &&
+            AppSettings.meteredConnection.value == null && AudioCache.isOffline()
+        ) {
+            val index = player.currentMediaItemIndex
+            reconnectJob = scope.launch {
+                kotlinx.coroutines.withTimeoutOrNull(120_000L) {
+                    AppSettings.meteredConnection.first { it != null }
+                } ?: return@launch
+                delay(500)
+                if (this@PlaybackService.player !== player || player.playerError !== error ||
+                    !player.playWhenReady || player.currentMediaItemIndex != index ||
+                    player.currentMediaItem != item || AudioCache.isOffline()
+                ) return@launch
+                retryingMediaId = mediaId
+                player.seekTo(index, position)
+                player.prepare()
+            }
+            return
+        }
         val attempts = recoveries.getOrDefault(mediaId, 0) + 1
         recoveries[mediaId] = attempts
         TrackLog.w(
@@ -9338,6 +9369,8 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        TrackTools.loop.value = null
+        com.music.bitchord.data.MonthlyAudio.flush()
         runCatching { unregisterReceiver(carConnectionReceiver) }
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()

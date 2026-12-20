@@ -101,7 +101,7 @@ internal object OfflineDash {
                 Http.client.newCall(request(target)).execute().use { response ->
                     if (!response.isSuccessful) error("DASH segment failed (HTTP ${response.code})")
                     val body = response.body?.byteStream() ?: error("Empty DASH segment")
-                    body.use { input -> File(root, localName(index)).outputStream().use(input::copyTo) }
+                    body.use { input -> File(root, localName(index)).outputStream().use(input::copyTo).also { com.music.bitchord.data.MonthlyAudio.downloaded(it) } }
                 }
                 onProgress((index + 1).toLong(), remotes.size.toLong())
                 DownloadStore.requireTransferSpace(context, null)

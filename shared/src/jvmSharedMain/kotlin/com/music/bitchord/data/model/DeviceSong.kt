@@ -8,11 +8,6 @@ fun Song.usesDeviceLikes(): Boolean = localUri != null &&
         videoId.startsWith("webdav:") || videoId.startsWith("smb:") ||
         SourceTrackKeys.parse(videoId) != null)
 
-/**
- * Which like store [this] song's heart reads and writes. An in-app YouTube
- * download keeps the account's rating while there is an account; signed out
- * there is none, so any song with a local copy falls back to the device's
- * own Liked playlist, as it always did.
- */
+/** Signed-out likes stay on the device, including streams without a local file. */
 fun Song.usesDeviceLikes(signedIn: Boolean): Boolean =
-    usesDeviceLikes() || (!signedIn && localUri != null)
+    usesDeviceLikes() || (!signedIn && (localUri != null || videoId.isNotBlank()))

@@ -125,6 +125,7 @@ object Downloader {
                     val wanted = minOf(buffer.size.toLong(), length - readForChunk).toInt()
                     val read = source.read(buffer, 0, wanted)
                     if (read == -1) break
+                    com.music.bitchord.data.MonthlyAudio.downloaded(read.toLong())
                     sink.write(buffer, 0, read)
                     readForChunk += read
                     position += read
@@ -190,6 +191,7 @@ object Downloader {
             while (true) {
                 coroutineContext.ensureActive()
                 val read = source.read(buffer)
+                com.music.bitchord.data.MonthlyAudio.downloaded(read.toLong())
                 if (read == -1) break
                 sink.write(buffer, 0, read)
                 written += read

@@ -1,12 +1,68 @@
 package com.music.bitchord
 
+import com.music.bitchord.data.model.ArtistRef
+import com.music.bitchord.data.model.BrowseItem
+import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.ui.rankLibrarySongs
 import com.music.bitchord.ui.rankSearchRows
+import com.music.bitchord.ui.supplementSongMatches
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchRankingTest {
+    @Test
+    fun initialsWithDotsOrSpacesFindTheSameArtist() {
+        val track = song("one", "Jai Ho", "A.R. Rahman").song
+        for (q in listOf("ar rahman", "A R Rahman", "a.r. rahman")) {
+            assertEquals(q, listOf(track), rankLibrarySongs(q, listOf(track)))
+        }
+    }
+
+    @Test
+    fun twoTyposInALongWordStillFindTheTrack() {
+        val track = song("one", "Cinnamon Girl", "Lana Del Rey").song
+        assertEquals(listOf(track), rankLibrarySongs("cinnmaom girl", listOf(track)))
+        assertEquals(emptyList<Song>(), rankLibrarySongs("sai", listOf(song("two", "Sia").song)))
+    }
+
+    @Test
+    fun partialTitleAndArtistWorkTogether() {
+        val track = song("one", "Cinnamon Girl", "Lana Del Rey").song
+        assertEquals(listOf(track), rankLibrarySongs("cinn gir lan", listOf(track)))
+    }
+
+    @Test
+    fun shorterCompletionBeatsLongerPrefixInSameTier() {
+        val near = song("one", "Animal")
+        val far = song("two", "Animal Instinct")
+        assertEquals(near, rankSearchRows("anim", listOf(far, near), mapOf("two" to 99)).first())
+    }
+
+    @Test
+    fun artistCreditBeatsAlbumOnlyMatch() {
+        val artist = song("one", "Song A", "Arijit Singh")
+        val album = song("two", "Song B", "Other", "Arijit Singh")
+        assertEquals(artist, rankSearchRows("arijit singh", listOf(album, artist)).first())
+    }
+
+    @Test
+    fun artistIntentDoesNotPinADifferentSongAboveTheArtist() {
+        val artist = SearchResult.Browse(BrowseItem("artist", "Arijit Singh", "", null, BrowseType.ARTIST))
+        val track = song("one", "Chaleya", "Arijit Singh")
+        assertEquals(listOf(artist, track), rankSearchRows("Arijit Singh", listOf(SearchResult.TopTrack(track.song), artist)))
+    }
+
+    @Test
+    fun movieIntentRaisesTheMatchingSoundtrack() {
+        val album = SearchResult.Browse(BrowseItem("album", "Animal", "Soundtrack", null, BrowseType.ALBUM))
+        val track = song("one", "Animal Movie Fan Mix")
+        assertEquals(album, rankSearchRows("animal movie", listOf(track, album)).first())
+    }
+
     private fun song(id: String, title: String, artist: String = "", album: String? = null) =
         SearchResult.Track(Song(id, title, artist, null, albumName = album))
 
@@ -25,6 +81,88 @@ class SearchRankingTest {
         for (query in listOf("Aniaml", "Example Singer", "Example Movie")) {
             assertEquals(match, rankSearchRows(query, listOf(other, match)).first())
         }
+    }
+
+    @Test
+    fun titleAndArtistCanBeTypedInEitherOrderWithOneTypoOrAPartialWord() {
+        val wanted = song("one", "Cinnamon Girl", "Lana Del Rey")
+        val other = song("two", "Cinnamon Girl", "Neil Young")
+        for (query in listOf("Lana Del Rey Cinnamon Girl", "cinnamon girl lana", "lana cinnmaon girl", "lana del rey cinn")) {
+            assertEquals(query, wanted, rankSearchRows(query, listOf(other, wanted), mapOf("two" to 500)).first())
+        }
+    }
+
+    @Test
+    fun explicitVersionsAreRespectedAndUnwantedVersionsDoNotWinOnPlayCount() {
+        val original = song("one", "Snowman", "Sia")
+        val karaoke = song("two", "Snowman", "Sia", "Karaoke Hits")
+        val remix = song("three", "Snowman (Remix)", "Sia")
+        val cover = song("four", "Snowman (Cover)", "Other")
+        val rows = listOf(karaoke, remix, cover, original)
+        val plays = mapOf("two" to 200, "three" to 100, "four" to 50)
+        assertEquals(original, rankSearchRows("Snownman", rows, plays).first())
+        assertEquals(original, rankSearchRows("Snowman", rows, plays).first())
+        assertEquals(remix, rankSearchRows("Snowman remix", rows, plays).first())
+        assertEquals(cover, rankSearchRows("snowman cover", rows, plays).first())
+        assertEquals(karaoke, rankSearchRows("snowman karaoke", rows, plays).first())
+    }
+
+    @Test
+    fun incidentalPodcastDoesNotDisplaceSongsButCanBeRequested() {
+        val song = song("one", "Animals", "Maroon 5")
+        val episode = SearchResult.Track(Song("two", "Animal rescue podcast", "Interview", null, isPodcast = true))
+        val rows = listOf(episode, song)
+        assertEquals(song, rankSearchRows("Animal", rows, mapOf("two" to 700)).first())
+        assertEquals(episode, rankSearchRows("Animal podcast", rows).first())
+    }
+
+    @Test
+    fun typedAccentsPunctuationAndIndicVowelsKeepTheCorrectRecording() {
+        val wanted = song("one", "Don’t Stop", "Beyoncé")
+        val other = song("two", "Dont Stop")
+        assertEquals(wanted, rankSearchRows("beyonce dont stop", listOf(other, wanted)).first())
+        val hindi = song("three", "दिल")
+        assertEquals(hindi, rankSearchRows("दिल", listOf(song("four", "दल"), hindi)).first())
+        val telugu = song("five", "పాట")
+        assertEquals(telugu, rankSearchRows("పాట", listOf(song("six", "పిట"), telugu)).first())
+    }
+
+    @Test
+    fun deviceSearchIncludesGuestCreditsAndAlbumWithoutUnrelatedRows() {
+        val wanted = song("one", "Snowman", "Sia", "Everyday Is Christmas").song.copy(
+            artists = listOf(ArtistRef("Guest Singer")),
+        )
+        val songs = listOf(song("two", "Unrelated").song, wanted)
+        for (query in listOf("guest singer snowman", "snownman sia", "everyday is christmas")) {
+            assertEquals(listOf(wanted), rankLibrarySongs(query, songs))
+        }
+    }
+
+    @Test
+    fun missingSongCanReplacePromotedNearMatchWithoutDuplicatingRows() = runTest {
+        val near = song("one", "Animals")
+        val exact = song("two", "Animal")
+        val album = SearchResult.Browse(BrowseItem("album", "Animal", "", null, BrowseType.ALBUM))
+        val mixed = listOf(SearchResult.TopTrack(near.song), album)
+        val supplemented = supplementSongMatches("animal", mixed) {
+            Result.success(listOf(near, exact, exact, song("unrelated", "Elsewhere")))
+        }
+        val ranked = rankSearchRows("Animal", supplemented, mapOf("one" to 999))
+        assertEquals(listOf(album, SearchResult.TopTrack(exact.song), near), ranked)
+        assertEquals(listOf(album, exact, near), rankSearchRows("Animal", supplemented, showTopCard = false))
+    }
+
+    @Test
+    fun strongOrShortQueriesSkipExtraRequestsAndFailedLookupsKeepTheMixedPage() = runTest {
+        val rows = listOf(song("one", "Snowman", "Sia"))
+        for (query in listOf("Sia Snowman", "Snowman", "S", "")) {
+            assertEquals(rows, supplementSongMatches(query, rows) { error("Unexpected extra lookup") })
+        }
+        assertEquals(rows, supplementSongMatches("Animal", rows) { Result.failure(IllegalStateException()) })
+        assertEquals(rows, supplementSongMatches("Animal", rows) {
+            delay(10_000)
+            Result.success(listOf(song("two", "Animal")))
+        })
     }
 
     @Test

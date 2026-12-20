@@ -1,71 +1,225 @@
 package com.music.bitchord.ui
 
+import com.music.bitchord.data.matchesSearch
+import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.SearchResult
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.sources.TrackMatcher
+import java.text.Normalizer
 import java.util.Locale
+import kotlinx.coroutines.withTimeoutOrNull
 
-internal fun rankSearchRows(query: String, rows: List<SearchResult>, plays: Map<String, Int> = emptyMap()): List<SearchResult> {
-    fun normalize(value: String) = value.lowercase(Locale.ROOT)
-        .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
-    val term = normalize(query)
-    if (term.isEmpty()) return rows
+private val separators = Regex("""[^\p{L}\p{M}\p{N}]+""")
+private val initials = Regex("""\b[a-z](?: [a-z]){1,3}\b""")
+private val alternateCredits = setOf("karaoke", "tribute", "covers", "instrumental")
+private val alternateTakes = setOf(
+    "karaoke", "cover", "tribute", "instrumental", "remix", "slowed", "sped", "nightcore", "acoustic", "live",
+)
 
-    fun oneEdit(left: String, right: String): Boolean {
-        if (kotlin.math.abs(left.length - right.length) > 1) return false
-        val short = if (left.length <= right.length) left else right
-        val long = if (left.length <= right.length) right else left
-        if (left.length == right.length) {
-            val first = left.indices.firstOrNull { left[it] != right[it] }
-            if (first != null && first + 1 < left.length &&
-                left[first] == right[first + 1] && left[first + 1] == right[first] &&
-                left.substring(first + 2) == right.substring(first + 2)
-            ) return true
-        }
-        var i = 0
-        var j = 0
-        var edits = 0
-        while (i < short.length && j < long.length) {
-            if (short[i] == long[j]) {
-                i++
-                j++
-            } else {
-                if (++edits > 1) return false
-                if (short.length == long.length) i++
-                j++
+// Keep vowel marks in Indian scripts. Fold Latin accents only for local comparisons.
+private fun normalize(value: String): String {
+    val text = Normalizer.normalize(value, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+    val clean = TrackMatcher.foldLatin(text).replace("’", "").replace("'", "")
+        .replace(separators, " ").trim()
+    return initials.replace(clean) { it.value.replace(" ", "") }
+}
+
+private enum class Match {
+    INCIDENTAL_PODCAST, NONE, SUBSTRING, ALTERNATE, TWO_EDITS, TYPO, WORDS, PREFIX, PHRASE,
+    ALBUM, CREDIT, TITLE_AND_CREDIT, TITLE, ENTITY,
+}
+
+private class SearchTerms(query: String) {
+    val text = normalize(query)
+    private val words = text.split(' ')
+    private val movie = if (words.last() in setOf("movie", "film", "soundtrack"))
+        text.substringBeforeLast(' ', "").takeIf { it.isNotBlank() } else null
+    private val wantsPodcast = words.any { it == "podcast" || it == "podcasts" || it == "episode" }
+
+    fun match(row: SearchResult): Match = when (row) {
+        is SearchResult.TopTrack -> match(row.song)
+        is SearchResult.Track -> match(row.song)
+        is SearchResult.Browse -> {
+            val title = normalize(row.item.title)
+            when {
+                row.item.type == BrowseType.ARTIST && title == text -> Match.ENTITY
+                row.item.type == BrowseType.ALBUM && matchesMovie(title) -> Match.ENTITY
+                else -> match(title, listOf(normalize(row.item.subtitle)))
             }
         }
-        return edits + long.length - j <= 1
     }
 
-    fun relevance(row: SearchResult): Int {
-        val song = when (row) {
-            is SearchResult.TopTrack -> row.song
-            is SearchResult.Track -> row.song
-            is SearchResult.Browse -> null
+    private fun matchesMovie(title: String): Boolean = movie != null &&
+        (title == movie || title.startsWith("$movie original motion picture soundtrack") ||
+            title.startsWith("$movie original soundtrack"))
+
+    fun completion(match: Match, title: String): Int =
+        if (match == Match.PREFIX || match == Match.PHRASE) normalize(title).length - text.length else 0
+
+    fun match(song: Song): Match {
+        val title = normalize(song.title)
+        val album = song.albumName?.let(::normalize)
+        val credits = buildList {
+            add(normalize(song.artist))
+            song.artists.forEach { add(normalize(it.name)) }
+            album?.let { add(it) }
         }
-        val title = normalize(song?.title ?: (row as SearchResult.Browse).item.title)
-        val metadata = normalize(
-            if (row is SearchResult.Browse) row.item.subtitle
-            else listOfNotNull(song?.title, song?.artist, song?.albumName)
-                .plus(song?.artists.orEmpty().map { it.name }).joinToString(" "),
-        )
-        return when {
-            title == term -> 5
-            title.startsWith("$term ") -> 4
-            title.startsWith(term) -> 3
-            term.length in 4..64 && oneEdit(term, title) -> 2
-            term in metadata -> 1
-            else -> 0
+        val field = match(title, credits)
+        val match = when {
+            album != null && field < Match.ALBUM && matchesMovie(album) -> Match.ALBUM
+            field == Match.CREDIT && album == text && credits.indexOf(text) == credits.lastIndex -> Match.ALBUM
+            else -> field
         }
-    }
-    fun playCount(row: SearchResult): Int = when (row) {
-        is SearchResult.TopTrack -> plays[row.song.videoId] ?: 0
-        is SearchResult.Track -> plays[row.song.videoId] ?: 0
-        is SearchResult.Browse -> 0
+        if (song.isPodcast && !wantsPodcast && match != Match.TITLE && match != Match.TITLE_AND_CREDIT) {
+            return if (match == Match.NONE) Match.NONE else Match.INCIDENTAL_PODCAST
+        }
+        if (match <= Match.ALTERNATE) return match
+
+        // Some karaoke albums and cover artists list the exact studio title.
+        // Never penalize a version the listener explicitly asked for.
+        val alternate = title.split(' ').any { it in alternateTakes && it !in words } ||
+            credits.any { credit ->
+                credit.split(' ').any { it in alternateCredits && it !in words }
+            }
+        return if (alternate) Match.ALTERNATE else match
     }
 
-    val ranked = rows.sortedWith(compareByDescending<SearchResult>(::relevance).thenByDescending(::playCount))
+    private fun match(title: String, credits: List<String>): Match {
+        if (text == title) return Match.TITLE
+        if (credits.any { text == "$title $it" || text == "$it $title" }) return Match.TITLE_AND_CREDIT
+        if (text in credits) return Match.CREDIT
+        if (title.startsWith("$text ")) return Match.PHRASE
+        if (title.startsWith(text)) return Match.PREFIX
+        val partial = text in title || credits.any { text in it }
+        if (words.size > 12 || text.length > 128) return if (partial) Match.SUBSTRING else Match.NONE
+
+        // Bound the total error budget. Short names like Sia must stay distinct.
+        val fields = title.split(' ') + credits.flatMap { it.split(' ') }
+        var edits = 0
+        for ((index, word) in words.withIndex()) {
+            if (word in fields) continue
+            if ((index == words.lastIndex || word.length >= 3) && fields.any { it.startsWith(word) }) continue
+            if (edits == 0 && word.length in 4..64 && fields.any { oneEdit(word, it) }) {
+                edits = 1
+            } else if (edits == 0 && word.length in 8..64 && fields.any { twoEdits(word, it) }) {
+                edits = 2
+            } else {
+                return if (partial) Match.SUBSTRING else Match.NONE
+            }
+        }
+        return when (edits) {
+            1 -> Match.TYPO
+            2 -> Match.TWO_EDITS
+            else -> Match.WORDS
+        }
+    }
+}
+
+// Spend one edit at the first difference, then reuse the linear single-edit check.
+private fun twoEdits(a: String, b: String): Boolean {
+    if (kotlin.math.abs(a.length - b.length) > 2) return false
+    var i = 0
+    while (i < minOf(a.length, b.length) && a[i] == b[i]) i++
+    if (i == minOf(a.length, b.length)) return true
+    return oneEdit(a.substring(i + 1), b.substring(i + 1)) ||
+        oneEdit(a.substring(i), b.substring(i + 1)) ||
+        oneEdit(a.substring(i + 1), b.substring(i)) ||
+        (i + 1 < minOf(a.length, b.length) && a[i] == b[i + 1] && a[i + 1] == b[i] &&
+            oneEdit(a.substring(i + 2), b.substring(i + 2)))
+}
+
+private fun oneEdit(left: String, right: String): Boolean {
+    if (kotlin.math.abs(left.length - right.length) > 1) return false
+    val short = if (left.length <= right.length) left else right
+    val long = if (left.length <= right.length) right else left
+    if (left.length == right.length) {
+        val first = left.indices.firstOrNull { left[it] != right[it] }
+        if (first != null && first + 1 < left.length &&
+            left[first] == right[first + 1] && left[first + 1] == right[first] &&
+            left.substring(first + 2) == right.substring(first + 2)
+        ) return true
+    }
+    var i = 0
+    var j = 0
+    var edits = 0
+    while (i < short.length && j < long.length) {
+        if (short[i] == long[j]) {
+            i++
+            j++
+        } else {
+            if (++edits > 1) return false
+            if (short.length == long.length) i++
+            j++
+        }
+    }
+    return edits + long.length - j <= 1
+}
+
+private val SearchResult.track: Song?
+    get() = when (this) {
+        is SearchResult.TopTrack -> song
+        is SearchResult.Track -> song
+        is SearchResult.Browse -> null
+    }
+
+/** The mixed page sometimes contains just a near match or a cover. Try Songs
+ * once for the same submitted text, keeping the mixed page if it is slow. */
+internal suspend fun supplementSongMatches(
+    query: String,
+    rows: List<SearchResult>,
+    fetchSongs: suspend () -> Result<List<SearchResult>>,
+): List<SearchResult> {
+    val terms = SearchTerms(query)
+    if (terms.text.length < 3) return rows
+    // An album or playlist with the same name can still hide a missing song.
+    val found = rows.any { row ->
+        when (row) {
+            is SearchResult.Browse -> terms.match(row) == Match.ENTITY
+            else -> terms.match(row) >= Match.TITLE_AND_CREDIT
+        }
+    }
+    if (found) return rows
+    val songs = withTimeoutOrNull(1_200L) { fetchSongs().getOrNull() } ?: return rows
+    val seen = rows.mapNotNullTo(mutableSetOf()) { it.track?.videoId }
+    val additions = songs.mapNotNull { row ->
+        val song = row.track ?: return@mapNotNull null
+        if (terms.match(song) >= Match.TWO_EDITS && seen.add(song.videoId)) SearchResult.Track(song) else null
+    }
+    return rows + additions
+}
+
+/** Device search includes partial file tags and keeps punctuation-only titles searchable. */
+internal fun rankLibrarySongs(query: String, songs: List<Song>): List<Song> {
+    val terms = SearchTerms(query)
+    if (query.isBlank()) return emptyList()
+    if (terms.text.isEmpty()) return songs.filter { it.matchesSearch(query) }
+    return songs.mapNotNull { song ->
+        val match = terms.match(song)
+        if (match == Match.NONE) null else song to match
+    }.sortedWith(compareByDescending<Pair<Song, Match>> { it.second }
+        .thenBy { terms.completion(it.second, it.first.title) }).map { it.first }
+}
+
+private data class RankedRow(val row: SearchResult, val match: Match, val completion: Int, val plays: Int)
+
+internal fun rankSearchRows(
+    query: String,
+    rows: List<SearchResult>,
+    plays: Map<String, Int> = emptyMap(),
+    showTopCard: Boolean = true,
+): List<SearchResult> {
+    val terms = SearchTerms(query)
+    val ranked = if (terms.text.isEmpty()) rows else rows.map { row ->
+        val match = terms.match(row)
+        val count = if (match <= Match.NONE) 0 else row.track?.let { plays[it.videoId] } ?: 0
+        val title = row.track?.title ?: (row as SearchResult.Browse).item.title
+        RankedRow(row, match, terms.completion(match, title), count)
+    }.sortedWith(compareByDescending<RankedRow> { it.match }.thenBy { it.completion }.thenByDescending { it.plays })
+        .map { it.row }
+
     if (ranked.none { it is SearchResult.TopTrack }) return ranked
-    val top = ranked.firstOrNull { it is SearchResult.Track || it is SearchResult.TopTrack }
+    val entityFirst = ranked.firstOrNull()?.let { it is SearchResult.Browse && terms.match(it) == Match.ENTITY } == true
+    val top = if (showTopCard && !entityFirst) ranked.firstOrNull { it.track != null } else null
     return ranked.map { row ->
         when {
             row === top && row is SearchResult.Track -> SearchResult.TopTrack(row.song)

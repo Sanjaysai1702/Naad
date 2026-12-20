@@ -38,7 +38,8 @@ class DeviceSongTest {
         val download = song("abcdefghijk", "content://downloads/1")
         assertFalse(download.usesDeviceLikes(signedIn = true))
         assertTrue(download.usesDeviceLikes(signedIn = false))
-        assertFalse(song("abcdefghijk", null).usesDeviceLikes(signedIn = false))
+        assertTrue(song("abcdefghijk", null).usesDeviceLikes(signedIn = false))
+        assertFalse(song("abcdefghijk", null).usesDeviceLikes(signedIn = true))
         assertTrue(song("content://media/1", "content://media/1").usesDeviceLikes(signedIn = true))
     }
 }

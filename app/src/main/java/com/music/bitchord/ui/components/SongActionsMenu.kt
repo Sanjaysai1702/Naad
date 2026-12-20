@@ -172,6 +172,7 @@ fun SongActionsMenu(
      */
     audioVersionMissing: Boolean = false,
     onShare: (() -> Unit)? = null,
+    onTrackTools: (() -> Unit)? = null,
     /**
      * Copies what the app logged while starting this track. Null everywhere
      * except the player, where "this track" means something.
@@ -206,7 +207,7 @@ fun SongActionsMenu(
     val liked = likeStatus == LikeStatus.LIKE
     val disliked = likeStatus == LikeStatus.DISLIKE
     // This is about the rating identity, not whether local bytes exist.
-    val isOffline = song.usesDeviceLikes(signedIn)
+    val isOffline = song.localUri != null && song.usesDeviceLikes(signedIn)
 
     val rows: @Composable ColumnScope.() -> Unit = {
         // Groups are drawn as they turn out to have something in them, and the
@@ -214,7 +215,7 @@ fun SongActionsMenu(
         // group is empty doesn't end on a stray line.
         var drawnAny = false
         fun startsGroup(): Boolean = drawnAny.also { drawnAny = true }
-        val canRate = isOffline || signedIn
+        val canRate = song.usesDeviceLikes(signedIn) || signedIn
         val shareAction = onShare?.takeIf { !isOffline }
 
         // Leads with the actions it is opened for most, as tiles: the rating
@@ -312,9 +313,9 @@ fun SongActionsMenu(
         // playlist's answer there, not YouTube's, and neither needs an account.
         // Remove stands without an account too: a playlist imported onto
         // this device is the user's to edit while signed out.
-        if (canRate || onRemoveFromPlaylist != null) {
+        if (signedIn || isOffline || onRemoveFromPlaylist != null) {
             if (startsGroup()) IosMenuSeparator()
-            if (canRate) {
+            if (signedIn || isOffline) {
                 ActionRow(
                     icon = SfIcons.AddToPlaylist,
                     label = stringResource(R.string.add_to_playlist),
@@ -355,6 +356,9 @@ fun SongActionsMenu(
                 accent = palette.accent,
                 onClick = onAddToQueue,
             )
+        }
+        onTrackTools?.let {
+            ActionRow(icon = SfIcons.MusicNote, label = "Repeat A–B & bookmarks", accent = palette.accent, onClick = it)
         }
         DownloadRow(song, palette, isOffline, onDownload)
         onRemoveFromCache?.let {

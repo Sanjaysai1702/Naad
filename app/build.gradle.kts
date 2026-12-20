@@ -91,8 +91,8 @@ android {
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
         targetSdk = 36
-        versionCode = (rootProject.extra["bitchordVersionCode"] as Int) + 7
-        versionName = rootProject.extra["bitchordVersionName"] as String
+        versionCode = 55
+        versionName = "1.11.55"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -193,6 +193,7 @@ android {
              * code, which is where the time goes. Checked on a device through the
              * `benchmark` build type below before it ships.
              */
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

@@ -58,7 +58,7 @@ internal object OfflineHls {
                 val local = "segment-${index.toString().padStart(5, '0')}.m4s"
                 Http.client.newCall(request(target)).execute().use { response ->
                     if (!response.isSuccessful) error("HLS fragment failed (HTTP ${response.code})")
-                    response.body?.byteStream()?.use { input -> File(root, local).outputStream().use(input::copyTo) }
+                    response.body?.byteStream()?.use { input -> File(root, local).outputStream().use(input::copyTo).also { com.music.bitchord.data.MonthlyAudio.downloaded(it) } }
                         ?: error("Empty HLS fragment")
                 }
                 localNames[remote] = local

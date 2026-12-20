@@ -240,7 +240,7 @@ object SpotifyImporter {
         tracks: List<SpotifyImportTrack>,
         language: String? = null,
         onProgress: (completed: Int, total: Int) -> Unit,
-    ): Pair<List<Song>, List<SpotifyImportTrack>> = coroutineScope {
+    ): List<Song?> = coroutineScope {
         val total = tracks.size
         val completedCount = AtomicInteger(0)
         val semaphore = Semaphore(4) // Bounded concurrency for search queries
@@ -272,7 +272,7 @@ object SpotifyImporter {
                         title = track.title,
                         artist = track.artist,
                     )
-                    val bestMatch = TrackMatcher.best(candidates, target) ?: candidates.firstOrNull()
+                    val bestMatch = TrackMatcher.best(candidates, target)
 
                     val matchedSong = if (cleanLang != null && candidates.isNotEmpty()) {
                         val conflictingLangs = knownLanguages.filter { !it.equals(cleanLang, ignoreCase = true) }
@@ -285,8 +285,6 @@ object SpotifyImporter {
                             }
                         }
                         TrackMatcher.best(nonConflictingCandidates, target)
-                            ?: nonConflictingCandidates.firstOrNull()
-                            ?: bestMatch
                     } else {
                         bestMatch
                     }
@@ -294,19 +292,12 @@ object SpotifyImporter {
                     val done = completedCount.incrementAndGet()
                     onProgress(done, total)
 
-                    if (matchedSong != null) {
-                        Pair(matchedSong, null)
-                    } else {
-                        Pair(null, track)
-                    }
+                    matchedSong
                 }
             }
         }
 
-        val results = deferredResults.awaitAll()
-        val songs = results.mapNotNull { it.first }
-        val unmatched = results.mapNotNull { it.second }
-
-        Pair(songs, unmatched)
+        // Nulls retain their original positions for manual repair during review.
+        deferredResults.awaitAll()
     }
 }

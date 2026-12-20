@@ -135,6 +135,8 @@ fun EqualizerScreen(
             )
         }
 
+        com.music.bitchord.playback.OutputProfiles.Controls(outputStatus)
+
         // Off, the whole apparatus below reads as unavailable rather than
         // merely idle. Each control is told so itself rather than having its
         // touches swallowed by a layer above: the pad and the faders all claim

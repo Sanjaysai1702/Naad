@@ -409,44 +409,22 @@ object YtMusicRepository {
         is SearchResult.Browse -> "b:${item.browseId}"
     }
 
-    /**
-     * What YouTube Music would suggest completing [input] to, for the search
-     * field's typeahead. Unfiltered on purpose: a suggestion is a query, and
-     * which tab it is then run against is the user's to pick afterwards.
-     */
-    suspend fun searchSuggestions(input: String): Result<List<String>> =
-        call("suggest") {
-            InnertubeParser.parseSearchSuggestions(Innertube.searchSuggestions(input))
-        }
+    data class SearchSuggestions(val queries: List<String>, val cards: List<SearchResult>)
 
-    /**
-     * Live media results for the typeahead phase: tracks, artists and albums
-     * so the dropdown can show playable cards alongside text completions.
-     *
-     * Read from the suggestions endpoint first, signed in, the way YouTube
-     * Music's own search box does it. That is the only way to get cards
-     * ranked by the account's listening without filing every debounced
-     * keystroke in its search history: a signed-in `search` records the
-     * query, and an anonymous one answers with what is popular rather than
-     * what this listener plays — which is how the cards came to be full of
-     * songs the user never listens to.
-     *
-     * Only when the suggestions carry no cards (some short or odd prefixes)
-     * does it fall back to [Innertube.searchTypeahead], the anonymous search,
-     * so the dropdown still has something to play.
-     */
-    suspend fun searchTypeahead(input: String): Result<SearchPage> =
-        call("typeahead:$input") {
-            val cards = InnertubeParser.parseSearchSuggestionEntities(Innertube.searchSuggestions(input))
-                .distinctBy { it.identityKey() }
-            if (cards.isNotEmpty()) return@call SearchPage(cards, continuation = null)
-            InnertubeParser.parseSearchPage(
-                Innertube.searchTypeahead(input),
-                includeVideos = false,
-            ).let { page ->
-                SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
-            }
-        }
+    /** One response contains both text completions and playable media cards. */
+    suspend fun searchSuggestions(input: String): Result<SearchSuggestions> = call("suggest") {
+        val response = Innertube.searchSuggestions(input)
+        SearchSuggestions(
+            queries = InnertubeParser.parseSearchSuggestions(response),
+            cards = InnertubeParser.parseSearchSuggestionEntities(response).distinctBy { it.identityKey() },
+        )
+    }
+
+    /** Only needed when the suggestions response didn't include any media cards. */
+    suspend fun searchTypeahead(input: String): Result<SearchPage> = call("typeahead") {
+        val page = InnertubeParser.parseSearchPage(Innertube.searchTypeahead(input))
+        SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
+    }
 
     /**
      * The catalogue (audio-only) release of a music-video upload: YouTube
