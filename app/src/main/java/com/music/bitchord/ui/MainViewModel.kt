@@ -2670,31 +2670,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
 
                 // Use the listener's session for the deliberate search only.
-                val result = boundedSearch { YtMusicRepository.searchPage(request.query, request.filter, anonymous = false) }
-                // A search that has been superseded shouldn't land on screen,
-                // whether it succeeded or failed.
-                if (request.requestId != newestRequestId.get()) return@collectLatest
-                val page = result.getOrElse { failure ->
-                    _results.value = if (exact != null) UiState.Success(exact.rows) else UiState.Error(failure.friendly())
-                    return@collectLatest
+                val (result, extra) = coroutineScope {
+                    val sources = async { sourceResults(request.query, request.filter) }
+                    boundedSearch { YtMusicRepository.searchPage(request.query, request.filter, anonymous = false) } to sources.await()
                 }
+                if (request.requestId != newestRequestId.get()) return@collectLatest
+                val page = result.getOrNull()
                 val rows = withContext(Dispatchers.Default) {
-                    val candidates = if (request.filter == SearchFilter.ALL) {
-                        supplementSongMatches(request.query, page.rows) {
+                    val primary = distinctSearchRows(page?.rows.orEmpty())
+                    val candidates = if (primary.isEmpty()) {
+                        val local = if (request.filter == SearchFilter.ALL || request.filter == SearchFilter.SONGS)
+                            (_librarySongs.value as? UiState.Success)?.data.orEmpty() else emptyList()
+                        searchFallback(request.query, exact?.rows, local)
+                    } else if (request.filter == SearchFilter.ALL) {
+                        supplementSongMatches(request.query, primary) {
                             YtMusicRepository.search(request.query, SearchFilter.SONGS)
                         }
-                    } else page.rows
+                    } else primary
                     val plays = ListeningStats.summary(ReplayPeriod.ALL_TIME)
                         .songs.associate { it.song.videoId to it.plays }
-                    rankSearchRows(request.query, candidates, plays, showTopCard = request.filter == SearchFilter.ALL)
+                    distinctSearchRows(extra.first + rankSearchRows(request.query, candidates, plays, showTopCard = request.filter == SearchFilter.ALL) + extra.second)
                 }
                 if (request.requestId != newestRequestId.get()) return@collectLatest
                 if (rows.isEmpty()) {
-                    _results.value = if (exact != null) UiState.Success(exact.rows) else UiState.Error(text(R.string.no_results))
+                    _results.value = UiState.Error(result.exceptionOrNull()?.friendly() ?: text(R.string.no_results))
                     return@collectLatest
                 }
-                searchCache.put(key, SearchCacheEntry(rows, page.continuation))
-                searchSession = SearchSession(key, request.requestId, request.filter, page.continuation)
+                if (page != null && page.rows.isNotEmpty()) searchCache.put(key, SearchCacheEntry(rows, page.continuation))
+                searchSession = SearchSession(key, request.requestId, request.filter, page?.continuation)
                 _results.value = UiState.Success(rows)
                 prefetchTopResult(rows)
             }
@@ -2720,7 +2723,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (searchSession == session && session.requestId == newestRequestId.get()) {
                 if (page != null) {
                     val current = (_results.value as? UiState.Success)?.data.orEmpty()
-                    val merged = (current + appended).distinctBy(::searchResultKey)
+                    val merged = distinctSearchRows(current + appended)
                     searchCache.put(session.key, SearchCacheEntry(merged, page.continuation))
                     searchSession = session.copy(continuation = page.continuation)
                     _results.value = UiState.Success(merged)
@@ -2748,12 +2751,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _typeaheadResults.value = ranked.take(TYPEAHEAD_MAX_RESULTS)
             }
         }
-    }
-
-    private fun searchResultKey(row: SearchResult): String = when (row) {
-        is SearchResult.TopTrack -> "v:${row.song.videoId}"
-        is SearchResult.Track -> "v:${row.song.videoId}"
-        is SearchResult.Browse -> "b:${row.item.browseId}"
     }
 
     /**

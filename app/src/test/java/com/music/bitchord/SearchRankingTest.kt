@@ -5,16 +5,36 @@ import com.music.bitchord.data.model.BrowseItem
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.ui.searchFallback
 import com.music.bitchord.ui.boundedSearch
 import com.music.bitchord.ui.rankLibrarySongs
 import com.music.bitchord.ui.rankSearchRows
 import com.music.bitchord.ui.supplementSongMatches
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchRankingTest {
+    @Test fun newestEditCancelsSlowLookup() = runTest {
+        val shown = mutableListOf<String>()
+        kotlinx.coroutines.flow.flow { emit("old"); delay(10); emit("new") }.collectLatest { query ->
+            val result = boundedSearch { if (query == "old") delay(5000); Result.success(query) }
+            shown.add(result.getOrThrow())
+        }
+        assertEquals(listOf("new"), shown)
+    }
+    @Test fun providerFallbackRetainsOnlyMatchingLocalAndCachedRecordings() = runTest {
+        val a = song("one", "Animal")
+        val b = song("two", "Animal")
+        val invalid = song("", "Animal")
+        val local = listOf(a.song, b.song, song("c", "Unrelated").song)
+        assertEquals(listOf(a,b), searchFallback("Animal", listOf(a, invalid), local))
+        assertEquals(listOf(a,b), searchFallback("Animal", null, local))
+        assertEquals(listOf(a), supplementSongMatches("another", listOf(a)) { error("broken") })
+        assertEquals(emptyList<SearchResult>(), searchFallback("", listOf(a), local))
+    }
     @Test fun boundedSearchStopsStaleAndMalformedLookups() = runTest {
         val slow = boundedSearch { delay(9000); Result.success("late") }
         assertEquals(true, slow.exceptionOrNull() is java.net.SocketTimeoutException)

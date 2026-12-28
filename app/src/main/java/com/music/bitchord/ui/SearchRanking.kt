@@ -248,7 +248,7 @@ internal suspend fun supplementSongMatches(
         }
     }
     if (found) return rows
-    val songs = withTimeoutOrNull(1_200L) { fetchSongs().getOrNull() } ?: return rows
+    val songs = withTimeoutOrNull(1_200L) { boundedSearch(fetchSongs).getOrNull() } ?: return rows
     val seen = rows.mapNotNullTo(mutableSetOf()) { it.track?.videoId }
     val additions = songs.mapNotNull { row ->
         val song = row.track ?: return@mapNotNull null
@@ -287,7 +287,7 @@ internal fun rankSearchRows(
     }.sortedWith(compareByDescending<RankedRow> { it.match }.thenByDescending { it.preferred }.thenBy { it.completion }.thenByDescending { it.plays })
         .map { it.row }
 
-    val unique = ranked.distinctBy { it.track?.videoId?.takeIf { id -> id.isNotBlank() } ?: it }
+    val unique = distinctSearchRows(ranked)
     if (unique.none { it is SearchResult.TopTrack }) return unique
     val entityFirst = unique.firstOrNull()?.let { it is SearchResult.Browse && terms.match(it) == Match.ENTITY } == true
     val top = if (showTopCard && !entityFirst) unique.firstOrNull { it.track != null } else null
@@ -309,3 +309,19 @@ internal suspend fun <T> boundedSearch(fetch: suspend () -> Result<T>): Result<T
 } catch (failure: Exception) {
     Result.failure(failure)
 }
+
+internal fun distinctSearchRows(rows: List<SearchResult>): List<SearchResult> {
+    val tracks = hashSetOf<String>()
+    val entities = hashSetOf<String>()
+    return rows.filter { row ->
+        when (row) {
+            is SearchResult.Browse -> row.item.browseId.isNotBlank() && entities.add(row.item.browseId)
+            else -> row.track?.let { it.videoId.isNotBlank() && it.title.isNotBlank() && tracks.add(it.videoId) } == true
+        }
+    }
+}
+
+internal fun searchFallback(query: String, cached: List<SearchResult>?, local: List<Song>): List<SearchResult> =
+    if (query.isBlank()) emptyList() else distinctSearchRows(
+        cached.orEmpty() + rankLibrarySongs(query, local).map { SearchResult.Track(it) }
+    )
