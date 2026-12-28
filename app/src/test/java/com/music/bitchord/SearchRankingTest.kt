@@ -5,6 +5,7 @@ import com.music.bitchord.data.model.BrowseItem
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.ui.boundedSearch
 import com.music.bitchord.ui.rankLibrarySongs
 import com.music.bitchord.ui.rankSearchRows
 import com.music.bitchord.ui.supplementSongMatches
@@ -14,6 +15,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchRankingTest {
+    @Test fun boundedSearchStopsStaleAndMalformedLookups() = runTest {
+        val slow = boundedSearch { delay(9000); Result.success("late") }
+        assertEquals(true, slow.exceptionOrNull() is java.net.SocketTimeoutException)
+        assertEquals(true, boundedSearch<String> { error("malformed") }.isFailure)
+        assertEquals("new", boundedSearch { Result.success("new") }.getOrNull())
+        val cancelled = runCatching { boundedSearch<String> { throw kotlinx.coroutines.CancellationException() } }
+        assertEquals(true, cancelled.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals(emptyList<Song>(), rankLibrarySongs("", listOf(song("1", "One").song)))
+    }
     @Test fun explicitLanguageBreaksTiesBeforeLocalHistory() {
         val tracks = listOf("Hindi", "Telugu", "English").map { song(it, "Animal", album = "Film ($it)") }
         val rows = listOf(song("hit", "Animals")) + tracks

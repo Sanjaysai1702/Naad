@@ -299,3 +299,13 @@ internal fun rankSearchRows(
         }
     }
 }
+
+/** Keep parent cancellation intact when a newer query supersedes the old one. */
+internal suspend fun <T> boundedSearch(fetch: suspend () -> Result<T>): Result<T> = try {
+    withTimeoutOrNull(8_000L) { fetch() }
+        ?: Result.failure(java.net.SocketTimeoutException("Search timed out"))
+} catch (cancelled: kotlinx.coroutines.CancellationException) {
+    throw cancelled
+} catch (failure: Exception) {
+    Result.failure(failure)
+}

@@ -2670,12 +2670,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
 
                 // Use the listener's session for the deliberate search only.
-                val result = YtMusicRepository.searchPage(request.query, request.filter, anonymous = false)
+                val result = boundedSearch { YtMusicRepository.searchPage(request.query, request.filter, anonymous = false) }
                 // A search that has been superseded shouldn't land on screen,
                 // whether it succeeded or failed.
                 if (request.requestId != newestRequestId.get()) return@collectLatest
                 val page = result.getOrElse { failure ->
-                    _results.value = UiState.Error(failure.friendly())
+                    _results.value = if (exact != null) UiState.Success(exact.rows) else UiState.Error(failure.friendly())
                     return@collectLatest
                 }
                 val rows = withContext(Dispatchers.Default) {
@@ -2690,7 +2690,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (request.requestId != newestRequestId.get()) return@collectLatest
                 if (rows.isEmpty()) {
-                    _results.value = UiState.Error(text(R.string.no_results))
+                    _results.value = if (exact != null) UiState.Success(exact.rows) else UiState.Error(text(R.string.no_results))
                     return@collectLatest
                 }
                 searchCache.put(key, SearchCacheEntry(rows, page.continuation))
@@ -2712,7 +2712,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _searchLoadingMore.value = true
         viewModelScope.launch {
             val query = _query.value
-            val page = YtMusicRepository.searchContinuation(token, session.filter).getOrNull()
+            val page = boundedSearch { YtMusicRepository.searchContinuation(token, session.filter) }.getOrNull()
             // Sort just the new page so scrolling never moves an existing row.
             val appended = withContext(Dispatchers.Default) {
                 rankSearchRows(query, page?.rows.orEmpty(), showTopCard = false)
@@ -2736,12 +2736,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         suggestRequests.collectLatest { input ->
             if (input == null) return@collectLatest
             delay(SUGGEST_DEBOUNCE_MS)
-            val hints = YtMusicRepository.searchSuggestions(input).getOrNull() ?: return@collectLatest
+            val hints = boundedSearch { YtMusicRepository.searchSuggestions(input) }.getOrNull() ?: return@collectLatest
             if (input != suggestRequests.value) return@collectLatest
             _suggestions.value = listOf(input) + hints.queries.filterNot { it.equals(input, ignoreCase = true) }
             val cards = hints.cards.ifEmpty {
                 delay(TYPEAHEAD_MEDIA_DEBOUNCE_MS - SUGGEST_DEBOUNCE_MS)
-                YtMusicRepository.searchTypeahead(input).getOrNull()?.rows.orEmpty()
+                boundedSearch { YtMusicRepository.searchTypeahead(input) }.getOrNull()?.rows.orEmpty()
             }
             val ranked = withContext(Dispatchers.Default) { rankSearchRows(input, cards) }
             if (input == suggestRequests.value) {
