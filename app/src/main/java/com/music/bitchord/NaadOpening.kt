@@ -27,7 +27,6 @@ private class Ink(path: String, weight: Float) {
         FloatArray(4).also { sample ->
             val tangent = FloatArray(2)
             measure.getPosTan(i / 1.4f, sample, tangent)
-            sample[2] = weight * (1f + 0.32f * tangent[1])
             sample[3] = tangent[1]
         }
     }
@@ -39,14 +38,29 @@ private class Ink(path: String, weight: Float) {
         color = android.graphics.Color.WHITE
         strokeCap = Paint.Cap.ROUND
     }
+    // Group nearby widths so the render thread submits at most 12 batches per stroke.
+    private val batches = Array(12) { bin ->
+        val indices = (1 until points.size).filter {
+            ((points[it][3] + 1f) * 6f).toInt().coerceIn(0, 11) == bin
+        }
+        val lines = FloatArray(indices.size * 4)
+        val ends = FloatArray(indices.size)
+        indices.forEachIndexed { j, i ->
+            points[i - 1].copyInto(lines, j * 4, 0, 2)
+            points[i].copyInto(lines, j * 4 + 2, 0, 2)
+            ends[j] = timing[i]
+        }
+        Triple(lines, ends, weight * (.68f + .64f * (bin + .5f) / 12f))
+    }
+
     fun draw(canvas: android.graphics.Canvas, fraction: Float) {
         val end = fraction.coerceIn(0f, 1f) * timing.last()
-        for (i in 1 until points.size) {
-            if (timing[i] > end) break
-            val prev = points[i-1]
-            val next = points[i]
-            pen.strokeWidth = next[2]
-            canvas.drawLine(prev[0], prev[1], next[0], next[1], pen)
+        for ((lines, ends, width) in batches) {
+            val found = ends.binarySearch(end)
+            val count = if (found < 0) -found - 1 else found + 1
+            if (count == 0) continue
+            pen.strokeWidth = width
+            canvas.drawLines(lines, 0, count * 4, pen)
         }
     }
 }

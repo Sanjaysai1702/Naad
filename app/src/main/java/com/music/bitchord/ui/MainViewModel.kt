@@ -1878,7 +1878,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         navigator.onDetailStackShrunk(0)
     }
 
+    private var recentReleases: List<ShelfItem> = emptyList()
+
     fun loadHome() {
+        recentReleases = emptyList()
         homeCheckMs = android.os.SystemClock.elapsedRealtime()
         val identity = listenerKey()
         val generation = homeLoadGeneration.incrementAndGet()
@@ -1931,7 +1934,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 launch {
                     try {
                         YtMusicRepository.homeSupplement(browseId).onSuccess { shelves ->
-                            if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(shelves)
+                            if (isCurrentHomeLoad(identity, generation)) {
+                                publishSupplement(browseId, shelves)
+                            }
                         }
                     } finally {
                         homeShelfRequestSettled(identity, generation)
@@ -2060,27 +2065,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_homePendingShelves.value == 0) addLocalMixes(identity, generation)
     }
 
+    private fun publishSupplement(id: String, shelves: List<HomeShelf>) {
+        if (id == "FEmusic_new_releases") recentReleases = shelves.flatMap { it.items }
+        publishHomeShelves(shelves)
+    }
+
     private fun addLocalMixes(identity: String?, generation: Long) {
         val source = (_home.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             val chart = runCatching { ListeningStats.summary(ReplayPeriod.ALL_TIME) }.getOrNull()
                 ?: return@launch
             if (chart.songs.isEmpty() || !isCurrentHomeLoad(identity, generation)) return@launch
+            val releases = recentReleases
             val mixes = withContext(Dispatchers.Default) {
                 val heard = chart.songs.mapTo(hashSetOf()) { it.song.videoId }
                 val artists = chart.artists.take(12).map { it.title.trim().lowercase(Locale.ROOT) }
                     .filter { it.length >= 3 }
+                val artistPatterns = artists.map { Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(it) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) }
+                fun familiar(item: ShelfItem) = artistPatterns.any { it.containsMatchIn(item.subtitle) }
+                val radar = releases.filter { (it.videoId != null || it.browseId != null) &&
+                    it.videoId !in heard && familiar(it) }.distinctBy { it.videoId ?: it.browseId }.take(12)
                 val candidates = source.flatMap { it.items }
                     .filter { !it.videoId.isNullOrBlank() && !it.isVideo }.distinctBy { it.videoId }
                 val related = candidates.filter { item ->
-                    artists.any { artist -> item.subtitle.contains(artist, ignoreCase = true) }
+                    familiar(item)
                 }
                 val day = java.time.LocalDate.now().toEpochDay()
                 val weekly = related.filter { it.videoId !in heard }
                     .shuffled(kotlin.random.Random(Math.floorDiv(day + 3L, 7L))).take(12)
                 val daily = (related + candidates.filter { it.videoId in heard }).distinctBy { it.videoId }
                     .filterNot { it in weekly }.shuffled(kotlin.random.Random(day)).take(12)
-                listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly))
+                listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
                     .filter { mix -> mix.items.size >= 3 && source.none { it.title.equals(mix.title, true) } }
             }
             if (mixes.isNotEmpty() && isCurrentHomeLoad(identity, generation) &&
@@ -2119,13 +2134,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // picks, unless the hour has already turned over.
         if (topPicksJob?.isActive != true) loadTopPicks(identity, rebuild = false)
         YtMusicRepository.home().onSuccess { feed ->
-            if (identity != listenerKey()) return@onSuccess
+            if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
             homeContinuation = feed.continuation
             if (feed.chips.isNotEmpty()) _homeChips.value = feed.chips
             homeSeenTitles.clear()
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-            if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
+            if (shelves.isNotEmpty()) {
+                _home.value = UiState.Success(shelves)
+                val jobs = YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.map { id ->
+                    async { id to YtMusicRepository.homeSupplement(id) }
+                }
+                for (job in jobs) {
+                    val (id, result) = job.await()
+                    if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
+                    result.onSuccess { publishSupplement(id, it) }
+                }
+            }
         }
         recent?.await()?.onSuccess { shelf ->
             if (isCurrentHomeLoad(identity, generation)) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
