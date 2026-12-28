@@ -153,7 +153,7 @@ object AppUpdateChecker {
             if (!digest.matches(Regex("sha256:[0-9a-fA-F]{64}"))) return@mapNotNull null
             val size = asset["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
                 ?.takeIf { it in 1..(500L * 1024 * 1024) } ?: return@mapNotNull null
-            number to UpdateInfo(tag.removePrefix("v"), "https://github.com/$repo/releases/tag/$tag",
+            number to UpdateInfo(tag.removePrefix("v").substringBefore("-naad."), "https://github.com/$repo/releases/tag/$tag",
                 url, digest.removePrefix("sha256:").lowercase(), size, release["body"]?.jsonPrimitive?.contentOrNull)
         }.maxByOrNull { it.first }
         check(newest != null) { "GitHub has no verified Naad APK." }

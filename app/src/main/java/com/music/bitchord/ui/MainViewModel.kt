@@ -1878,6 +1878,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         navigator.onDetailStackShrunk(0)
     }
 
+    private val catalogId = Regex("[A-Za-z0-9_-]{11}")
     private var recentReleases: List<ShelfItem> = emptyList()
 
     fun loadHome() {
@@ -2087,14 +2088,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     it.videoId !in heard && familiar(it) }.distinctBy { it.videoId ?: it.browseId }.take(12)
                 val candidates = source.flatMap { it.items }
                     .filter { !it.videoId.isNullOrBlank() && !it.isVideo }.distinctBy { it.videoId }
-                val related = candidates.filter { item ->
-                    familiar(item)
-                }
                 val day = java.time.LocalDate.now().toEpochDay()
-                val weekly = related.filter { it.videoId !in heard }
-                    .shuffled(kotlin.random.Random(Math.floorDiv(day + 3L, 7L))).take(12)
-                val daily = (related + candidates.filter { it.videoId in heard }).distinctBy { it.videoId }
-                    .filterNot { it in weekly }.shuffled(kotlin.random.Random(day)).take(12)
+                val week = Math.floorDiv(day + 3L, 7L)
+                val weekly = candidates.asSequence()
+                    .filter { it.videoId !in heard && familiar(it) && it !in radar }
+                    .sortedBy { it.videoId }.toList().shuffled(kotlin.random.Random(week))
+                    .take(12)
+                // Fill quiet catalog days with real favourites. Only online IDs can
+                // be represented by a ShelfItem without losing a local file URI.
+                val favourites = chart.songs.asSequence().map { it.song }
+                    .filter { it.localUri == null && !it.isVideo && catalogId.matches(it.videoId) }
+                    .take(48).map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null) }
+                    .toList()
+                val dailyPool = (candidates.filter { it.videoId in heard } + favourites)
+                    .distinctBy { it.videoId }
+                val daily = dailyPool.shuffled(kotlin.random.Random(day)).take(12)
                 listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
                     .filter { mix -> mix.items.size >= 3 && source.none { it.title.equals(mix.title, true) } }
             }
@@ -3052,7 +3060,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (localPlaylist != null) {
                 name = localPlaylist.title
-                credit = getApplication<Application>().getString(R.string.local_playlist_subtitle, localPlaylist.songs.size)
+                credit = getApplication<Application>().resources.getQuantityString(R.plurals.song_count_plural, localPlaylist.songs.size, localPlaylist.songs.size) + " · " + text(R.string.on_device)
                 artwork = localPlaylist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
             }
             // Named by the store rather than by whatever opened it, which

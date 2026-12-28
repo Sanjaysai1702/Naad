@@ -142,7 +142,7 @@ fun OnboardingScreen(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Black.copy(alpha = 0.05f),
-                        0.55f to Color.Transparent,
+                        0.55f to Color.Black.copy(alpha = 0.22f),
                         1f to Color.Black.copy(alpha = 0.45f),
                     ),
                 ),
@@ -244,7 +244,7 @@ private fun ColumnScope.NamePage(
     Text(
         text = stringResource(R.string.onboarding_name_footer),
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.55f),
+        color = Color.White.copy(alpha = 0.82f),
         modifier = Modifier.padding(horizontal = 4.dp),
     )
     Spacer(Modifier.height(28.dp))
@@ -338,7 +338,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
             Text(
                 text = stringResource(R.string.onboarding_name_hint),
                 style = style,
-                color = Color.White.copy(alpha = 0.38f),
+                color = Color.White.copy(alpha = 0.78f),
                 maxLines = 1,
             )
         }

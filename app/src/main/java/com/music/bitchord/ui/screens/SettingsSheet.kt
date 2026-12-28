@@ -1227,7 +1227,7 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
-            val themeTitle = stringResource(R.string.theme)
+            val themeTitle = stringResource(R.string.liquid_glass) + " · " + stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
                 SegmentedControl(
@@ -2317,8 +2317,8 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 @Composable
 private fun ThemeMode.localizedLabel(): String = when (this) {
     ThemeMode.SYSTEM -> stringResource(R.string.naad_system_default)
-    ThemeMode.LIGHT -> stringResource(R.string.liquid_glass) + " " + stringResource(R.string.light)
-    ThemeMode.DARK -> stringResource(R.string.liquid_glass) + " " + stringResource(R.string.dark)
+    ThemeMode.LIGHT -> stringResource(R.string.light)
+    ThemeMode.DARK -> stringResource(R.string.dark)
 }
 
 @Composable

@@ -127,7 +127,6 @@ object ListenBrainzManager {
     ): Int =
         withContext(Dispatchers.IO) {
             try {
-                Log.d(TAG, "$label: $bodyJson")
                 val body = bodyJson.toRequestBody("application/json".toMediaType())
                 val request =
                     Request
@@ -142,13 +141,12 @@ object ListenBrainzManager {
                     if (resp.isSuccessful) {
                         Log.d(TAG, "$label submitted")
                     } else {
-                        val bodyText = try { resp.body?.string().orEmpty() } catch (_: Exception) { "" }
-                        Log.w(TAG, "$label submit failed: ${resp.code} - $bodyText")
+                        Log.w(TAG, "$label submit failed: ${resp.code}")
                     }
                     resp.code
                 }
             } catch (ex: Exception) {
-                Log.e(TAG, "$label submit failed", ex)
+                Log.e(TAG, "$label submit failed: ${ex.javaClass.simpleName}")
                 HTTP_TRANSPORT_FAILURE
             }
         }

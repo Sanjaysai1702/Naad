@@ -279,7 +279,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                     chain.request().newBuilder()
                         .header(
                             "User-Agent",
-                            "BitChord/${BuildConfig.VERSION_NAME} (Android; +https://github.com/kushagrasinghx/BitChord)",
+                            "Naad/${BuildConfig.VERSION_NAME} (Android; +https://github.com/Sanjaysai1702/Naad)",
                         )
                         .build(),
                 )

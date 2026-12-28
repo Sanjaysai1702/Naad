@@ -288,7 +288,7 @@ class ModuleManager(private val sourceId: String) {
         settings: Map<String, String>,
     ): Result<ModuleSearchResponse> = withContext(Dispatchers.IO) {
         val contextArg = contextArg(settings)
-        TrackLog.d(TAG, "▶ searchTracks() module=${loaded.module.id} query=\"$query\" limit=$limit")
+        TrackLog.d(TAG, "▶ searchTracks() module=${loaded.module.id} limit=$limit")
         runCatching {
             val result = QuickJsExecutor.callExport(
                 sourceId = sourceId,
@@ -300,7 +300,7 @@ class ModuleManager(private val sourceId: String) {
                 TrackLog.d(TAG, "  ✓ Parsed ${it.tracks.size} tracks (total=${it.total})")
             }
         }.onCancellation().onFailure {
-            TrackLog.e(TAG, "  ✗ searchTracks FAILED for ${loaded.module.id} query='$query': ${it.message}", it)
+            TrackLog.e(TAG, "  ✗ searchTracks FAILED for ${loaded.module.id}: ${it.javaClass.simpleName}")
         }
     }
 

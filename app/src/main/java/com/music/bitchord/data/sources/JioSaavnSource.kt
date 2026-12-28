@@ -26,7 +26,7 @@ class JioSaavnSource(
         request: StreamRequest?,
         target: TrackMatcher.Target?,
     ): List<Song> {
-        TrackLog.d(TAG, "▶ JioSaavn searchSongs() query=\"$query\" limit=$limit")
+        TrackLog.d(TAG, "▶ JioSaavn searchSongs() limit=$limit")
         val results = prioritizeExplicit(JioSaavnService.searchSongs(query))
         TrackLog.d(TAG, "  ✓ JioSaavn returned ${results.size} tracks" + results.take(5)
             .joinToString(prefix = ": ", separator = "; ") { "'${it.title}' by '${

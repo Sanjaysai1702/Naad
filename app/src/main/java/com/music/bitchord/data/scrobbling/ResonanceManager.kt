@@ -152,7 +152,6 @@ object ResonanceManager {
     private suspend fun post(apiKey: String, url: String, bodyJson: String, label: String): Int =
         withContext(Dispatchers.IO) {
             try {
-                Log.d(TAG, "resonance $label: $url $bodyJson")
                 val body = bodyJson.toRequestBody("application/json".toMediaType())
                 val request =
                     Request
@@ -165,15 +164,14 @@ object ResonanceManager {
 
                 Http.transportClient.newCall(request).execute().use { resp ->
                     if (!resp.isSuccessful) {
-                        val bodyText = try { resp.body?.string().orEmpty() } catch (_: Exception) { "" }
-                        Log.w(TAG, "resonance $label failed: ${resp.code} - $bodyText")
+                        Log.w(TAG, "resonance $label failed: ${resp.code}")
                     } else {
                         Log.d(TAG, "resonance $label submitted")
                     }
                     resp.code
                 }
             } catch (ex: Exception) {
-                Log.e(TAG, "resonance $label failed", ex)
+                Log.e(TAG, "resonance $label failed: ${ex.javaClass.simpleName}")
                 HTTP_TRANSPORT_FAILURE
             }
         }
@@ -196,7 +194,7 @@ object ResonanceManager {
                     resp.code
                 }
             } catch (ex: Exception) {
-                Log.e(TAG, "resonance credential check failed", ex)
+                Log.e(TAG, "resonance credential check failed: ${ex.javaClass.simpleName}")
                 HTTP_TRANSPORT_FAILURE
             }
         }

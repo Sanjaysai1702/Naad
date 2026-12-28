@@ -51,8 +51,7 @@ internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.28f)
 
 private val DOWNLOAD_ROW_HEIGHT = 4.dp
 
-/** How much of the card's height the release notes are allowed to fill before scrolling. */
-private val NOTES_MAX_HEIGHT = 220.dp
+
 
 /**
  * Once-per-launch nudge that a newer build is on GitHub Releases — the top
@@ -107,7 +106,8 @@ fun UpdateAvailableDialog(
     ) {
         Column(
             modifier = Modifier
-                .width(ALERT_WIDTH)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .width(328.dp)
                 .clip(shape)
                 .then(
                     if (reduceDynamicBlur) {
@@ -130,7 +130,9 @@ fun UpdateAvailableDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 19.dp),
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -197,11 +199,7 @@ fun UpdateAvailableDialog(
                 }
 
                 val bullets = androidx.compose.runtime.remember(notes) {
-                    notes.orEmpty().lineSequence().map { it.trim() }
-                        .filter { it.startsWith("- ") || it.startsWith("* ") || it.startsWith("• ") }
-                        .map { it.drop(2).replace("**", "").trim() }
-                        .filter { line -> line.isNotBlank() && listOf("http", "discord", "bitchord", "github").none { line.contains(it, true) } }
-                        .distinct().take(5).joinToString("\n") { "• " + if (it.length > 86) it.take(85).substringBeforeLast(' ') + "…" else it }
+                    compactUpdateNotes(notes)
                 }
                 if (bullets.isNotEmpty()) {
                     AlertRule(modifier = Modifier.padding(top = 12.dp))
@@ -220,8 +218,7 @@ fun UpdateAvailableDialog(
                     Box(
                         modifier = Modifier
                             .padding(top = 4.dp)
-                            .heightIn(max = NOTES_MAX_HEIGHT)
-                            .verticalScroll(rememberScrollState()),
+                            .fillMaxWidth(),
                     ) {
                         Text(text = bullets, style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface)
@@ -277,7 +274,7 @@ internal fun AlertAction(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(ACTION_HEIGHT)
+            .heightIn(min = 48.dp)
             // iOS washes the whole row instead of drawing a ripple inside it.
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,

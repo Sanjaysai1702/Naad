@@ -1114,14 +1114,14 @@ private fun BitChordApp(
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by com.music.bitchord.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
-    val deviceLikes = offlinePlaylists.first { it.isLiked }.let {
-        ShelfItem(title = it.title, subtitle = stringResource(R.string.local_playlist_subtitle, it.songs.size),
+    val devicePlaylistItems = offlinePlaylists.map {
+        ShelfItem(title = it.title, subtitle = androidx.compose.ui.res.pluralStringResource(R.plurals.song_count_plural, it.songs.size, it.songs.size) + " · " + stringResource(R.string.on_device),
             thumbnailUrl = it.songs.firstOrNull()?.thumbnailUrl, videoId = null, browseId = it.browseId)
     }
     val localPlaylistItems = localPlaylists.map { playlist ->
         ShelfItem(
             title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.songs.size),
+            subtitle = androidx.compose.ui.res.pluralStringResource(R.plurals.song_count_plural, playlist.songs.size, playlist.songs.size) + " · " + stringResource(R.string.on_device),
             thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
             videoId = null,
             browseId = playlist.browseId,
@@ -4017,7 +4017,7 @@ private fun BitChordApp(
                                     pullState = libraryPull,
                                     contentPadding = listPadding,
                                     links = libraryLinks(),
-                                    deviceItems = listOf(deviceLikes) + libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                    deviceItems = devicePlaylistItems + libraryDeviceItems(downloadedReleases) + localPlaylistItems,
                                 )
                             }
                         }
