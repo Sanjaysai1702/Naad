@@ -103,7 +103,19 @@ private class SearchTerms(query: String) {
     fun completion(match: Match, title: String): Int =
         if (match == Match.PREFIX || match == Match.PHRASE) normalize(title).length - text.length else 0
 
+    private val roleName = text.removePrefix("music director ").removePrefix("composer ")
+    private val composerOnly = roleName != text
+
+    private fun composerName(name: String) = when (name) {
+        "ar rehman", "a r rehman", "allah rakha rahman" -> "ar rahman"
+        else -> name
+    }
+
     fun match(song: Song): Match {
+        val composerMatch = song.composer?.split(';', ',', '&')?.any {
+            composerName(normalize(it)) == composerName(roleName)
+        } == true
+        if (composerOnly) return if (composerMatch) Match.CREDIT else Match.NONE
         val title = normalize(song.title)
         val album = song.albumName?.let(::normalize)
         val credits = buildList {
@@ -113,6 +125,7 @@ private class SearchTerms(query: String) {
         }
         val field = match(title, credits)
         val match = when {
+            composerMatch && field < Match.CREDIT -> Match.CREDIT
             field < Match.ALBUM && castMatch(album) -> Match.ALBUM
             field < Match.ALBUM && movie?.matches(song.albumName.orEmpty()) == true -> Match.ALBUM
             field == Match.CREDIT && album == text && credits.indexOf(text) == credits.lastIndex -> Match.ALBUM

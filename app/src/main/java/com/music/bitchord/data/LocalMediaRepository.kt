@@ -274,6 +274,7 @@ object LocalMediaRepository {
         MediaStore.Audio.Media.DISPLAY_NAME,
         MediaStore.Audio.Media.TITLE,
         MediaStore.Audio.Media.ARTIST,
+        MediaStore.Audio.Media.COMPOSER,
         MediaStore.Audio.Media.ALBUM,
         MediaStore.Audio.Media.DURATION,
         MediaStore.Audio.Media.DATA,
@@ -293,6 +294,7 @@ object LocalMediaRepository {
         val id = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
         val displayName = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
         val title = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+        val composer = cursor.getColumnIndex(MediaStore.Audio.Media.COMPOSER)
         val artist = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
         val album = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
         val duration = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
@@ -317,6 +319,7 @@ object LocalMediaRepository {
             return Song(
                 videoId = videoIdByUri[contentUri] ?: contentUri,
                 title = songTitle,
+                composer = if (composer >= 0) cursor.getString(composer).cleanTag() else null,
                 artist = cursor.getString(artist).cleanTag() ?: "Unknown Artist",
                 thumbnailUrl = trackArtworkUrl(contentUri),
                 durationText = durationMs.takeIf { it > 0 }?.let { formatDuration(it) },

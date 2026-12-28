@@ -14,6 +14,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchRankingTest {
+    @Test fun composerIsIndependentOfVocalist() {
+        val instrumental = song("score", "Theme", "Orchestra").song.copy(composer = "A. R. Rahman")
+        val singer = song("vocal", "Song", "AR Rahman").song
+        val rows = listOf(singer, instrumental)
+        for (name in listOf("A. R. Rahman", "AR Rahman", "AR Rehman")) {
+            assertEquals(listOf(instrumental), rankLibrarySongs("music director $name", rows))
+            assertEquals(listOf(instrumental), rankLibrarySongs("composer $name", rows))
+            assertEquals(listOf(instrumental), rankLibrarySongs(name, listOf(instrumental)))
+        }
+    }
     @Test fun localActorCreditsMatchOnlyKnownFilms() {
         val shared = song("rrr", "Naatu Naatu", album = "RRR (Original Motion Picture Soundtrack)")
         val other = song("solo", "Chuttamalle", album = "Devara Part 1 (2024)")
