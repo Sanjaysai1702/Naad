@@ -49,7 +49,28 @@ private enum class Match {
     ALBUM, CREDIT, TITLE_AND_CREDIT, TITLE, ENTITY,
 }
 
+// Local cast credits. Netflix title IDs 81476453 (RRR) and 81728598 (Devara).
+// Match whole album names only. A mention in a track title isn't a cast credit.
+private val castFilms = mapOf(
+    "ram charan" to setOf("rrr"),
+    "ramcharan" to setOf("rrr"),
+    "alia bhatt" to setOf("rrr"),
+    "ajay devgn" to setOf("rrr"),
+    "janhvi kapoor" to setOf("devara", "devara part 1"),
+    "saif ali khan" to setOf("devara", "devara part 1"),
+    "jr ntr" to setOf("rrr", "devara", "devara part 1"),
+    "ntr jr" to setOf("rrr", "devara", "devara part 1"),
+)
+
 private class SearchTerms(query: String) {
+    private val films = castFilms[normalize(query)]
+    private fun castMatch(album: String?): Boolean {
+        if (films == null || album == null) return false
+        val name = filmMarker.replace(album, "").trim()
+        val year = releaseYear.find(name)?.value
+        val film = releaseYear.replace(name, "").trim()
+        return film in films && (year == null || year == if (film == "rrr") "2022" else "2024")
+    }
     val text = normalize(query)
     private val words = text.split(' ')
     private val requestedVersions = words.mapTo(mutableSetOf()) { versionLabel(it) }
@@ -71,6 +92,7 @@ private class SearchTerms(query: String) {
         is SearchResult.Browse -> {
             val title = normalize(row.item.title)
             when {
+                row.item.type == BrowseType.ALBUM && castMatch(title) -> Match.ALBUM
                 row.item.type == BrowseType.ARTIST && title == text -> Match.ENTITY
                 row.item.type == BrowseType.ALBUM && movie?.matches(row.item.title, row.item.subtitle) == true -> Match.ENTITY
                 else -> match(title, listOf(normalize(row.item.subtitle)))
@@ -91,6 +113,7 @@ private class SearchTerms(query: String) {
         }
         val field = match(title, credits)
         val match = when {
+            field < Match.ALBUM && castMatch(album) -> Match.ALBUM
             field < Match.ALBUM && movie?.matches(song.albumName.orEmpty()) == true -> Match.ALBUM
             field == Match.CREDIT && album == text && credits.indexOf(text) == credits.lastIndex -> Match.ALBUM
             else -> field

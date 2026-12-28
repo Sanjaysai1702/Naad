@@ -14,6 +14,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchRankingTest {
+    @Test fun localActorCreditsMatchOnlyKnownFilms() {
+        val shared = song("rrr", "Naatu Naatu", album = "RRR (Original Motion Picture Soundtrack)")
+        val other = song("solo", "Chuttamalle", album = "Devara Part 1 (2024)")
+        val wrong = song("wrong", "Theme", album = "RRR (1990)")
+        val list = listOf(wrong, other, shared)
+        val library = list.map { it.song }
+        for (alias in listOf("Ram Charan", "Ramcharan")) {
+            assertEquals(listOf(shared.song), rankLibrarySongs(alias, library))
+            assertEquals(shared, rankSearchRows(alias, list).first())
+        }
+        for (alias in listOf("Jr. NTR", "NTR Jr")) {
+            assertEquals(listOf(other.song, shared.song), rankLibrarySongs(alias, library))
+        }
+        assertEquals(emptyList<Song>(), rankLibrarySongs("Unknown Actor", library))
+    }
     @Test fun regionalFilmAliasesAndRemakesUseMetadata() {
         fun album(id: String, name: String, date: String) =
             SearchResult.Browse(BrowseItem(id, name, date, null, BrowseType.ALBUM))
