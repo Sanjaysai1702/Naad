@@ -49,13 +49,17 @@ jobs:
         run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 33
           arch: x86_64
           disable-animations: true
-          target: google_apis
-          profile: pixel_2
+          target: default
+          profile: Nexus 4
+          ram-size: 2048M
+          cores: 2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -memory 2048 -cores 2
           script: |
-            adb install -r "$(find app/build/outputs/apk/prod/debug -name '*universal*.apk' -print -quit)"
+            adb install -r "$(find app/build/outputs/apk/prod/debug -name '*x86_64*.apk' -print -quit)"
             adb install -r "$(find app/build/outputs/apk/androidTest/prod/debug -name '*.apk' -print -quit)"
+            df -h /; free -m
             adb shell am instrument -w -e class com.music.bitchord.ExampleInstrumentedTest com.naad.app.test/androidx.test.runner.AndroidJUnitRunner | tee emulator-result.txt
-            grep -F "OK (1 test)" emulator-result.txt
+            grep -F "OK (1 test)" emulator-result.txt || (adb logcat -b crash -d -t 40; free -m; df -h /; exit 1)
