@@ -1662,11 +1662,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var homeStale = false
 
     /** Call when the home tab becomes visible. */
+    private var chartRegion = Innertube.currentRegion
     private var homeCheckMs = android.os.SystemClock.elapsedRealtime()
 
     fun onHomeShown() {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (now - homeCheckMs >= 60 * 60_000L && _home.value is UiState.Success &&
+        if (chartsDue(now, homeCheckMs) && _home.value is UiState.Success &&
             _selectedHomeChip.value == null && !_homeLoadingMore.value && _homePendingShelves.value == 0 &&
             Feed.HOME !in _refreshing.value) {
             homeCheckMs = now
@@ -1745,21 +1746,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * experience than the stale content it replaces.
      */
     fun refresh(feed: Feed) {
-        if (feed in _refreshing.value) return
+        if (feed in _refreshing.value || (feed == Feed.HOME && _homePendingShelves.value > 0)) return
         if ((feed == Feed.LIBRARY || feed == Feed.MIXES) && !_signedIn.value) return
         val identity = listenerKey()
         _refreshing.value = _refreshing.value + feed
         viewModelScope.launch {
-            when (feed) {
-                // A chip's feed refreshes on its own; the whole feed waits
-                // underneath, as it was, until the chip is left.
-                Feed.HOME -> _selectedHomeChip.value?.let { fetchHomeChip(it, identity, keepShown = true) }
-                    ?: refreshHome(identity)
-                Feed.EXPLORE -> fetchExplore()
-                Feed.LIBRARY -> fetchLibrary(identity)
-                Feed.MIXES -> fetchMixes(identity)
+            try {
+                when (feed) {
+                    // A chip's feed refreshes on its own; the whole feed waits
+                    // underneath, as it was, until the chip is left.
+                    Feed.HOME -> _selectedHomeChip.value?.let { fetchHomeChip(it, identity, keepShown = true) }
+                        ?: refreshHome(identity)
+                    Feed.EXPLORE -> {
+                        if (_homePendingShelves.value == 0 && _selectedHomeChip.value == null &&
+                            _home.value is UiState.Success) refresh(Feed.HOME)
+                        fetchExplore()
+                    }
+                    Feed.LIBRARY -> fetchLibrary(identity)
+                    Feed.MIXES -> fetchMixes(identity)
+                }
+            } finally {
+                _refreshing.value = _refreshing.value - feed
             }
-            _refreshing.value = _refreshing.value - feed
         }
     }
 
@@ -1774,6 +1782,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Call when the Explore tab becomes visible; loads it the first time. */
     fun onExploreShown() {
         if (!exploreRequested) loadExplore()
+        if (chartsDue(android.os.SystemClock.elapsedRealtime(), homeCheckMs)) onHomeShown()
     }
 
     /** Whose mixes are on screen, so an account switch loads the new listener's. */
@@ -2128,9 +2137,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             })
             return
         }
-        val added = shelves.withoutRepeatsOf(existing)
+        val charts = shelves.filter { it.isChart() && it.items.isNotEmpty() }
+        if (charts.isNotEmpty()) {
+            val region = Innertube.currentRegion
+            val updated = mergeCharts(existing.filterNot { region != chartRegion && it.isChart() }, charts, region, System.currentTimeMillis())
+            chartRegion = region
+            _home.value = UiState.Success(updated)
+            charts.forEach { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+        }
+        val added = shelves.filterNot { it.isChart() }.withoutRepeatsOf(existing)
             .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-        if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+        if (added.isNotEmpty()) _home.value = UiState.Success((_home.value as? UiState.Success)?.data.orEmpty() + added)
     }
 
     /** Refreshes the core feed without blanking the current Play page first. */
@@ -2149,7 +2166,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
             if (shelves.isNotEmpty()) {
-                _home.value = UiState.Success(shelves)
+                val previous = (_home.value as? UiState.Success)?.data.orEmpty()
+                val kept = previous.filter { it.isChart() && chartRegion == Innertube.currentRegion }
+                chartRegion = Innertube.currentRegion
+                _home.value = UiState.Success(mergeCharts(shelves.filterNot { it.isChart() } + kept,
+                    shelves.filter { it.isChart() }, Innertube.currentRegion, System.currentTimeMillis()))
                 val jobs = YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.map { id ->
                     async { id to YtMusicRepository.homeSupplement(id) }
                 }
@@ -4126,3 +4147,21 @@ internal fun lyricsLookupKey(
  */
 internal fun playlistImportBatches(videoIds: List<String>): List<List<String>> =
     videoIds.distinct().chunked(50)
+
+internal fun chartsDue(now: Long, last: Long) = now - last >= 3_600_000L
+private val chartTitle = Regex("""\b(charts?|trending)\b""", RegexOption.IGNORE_CASE)
+internal fun HomeShelf.isChart() = chartTitle.containsMatchIn(title) ||
+    moreBrowseId?.startsWith("FEmusic_charts") == true
+
+internal fun mergeCharts(existing: List<HomeShelf>, incoming: List<HomeShelf>, region: String, fetched: Long): List<HomeShelf> {
+    val updated = existing.toMutableList()
+    val stamp = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+        .format(java.util.Date(fetched))
+    for (chart in incoming) {
+        if (!chart.isChart() || chart.items.isEmpty()) continue
+        val row = chart.copy(subtitle = "YouTube Music · $region · Cached $stamp")
+        val index = updated.indexOfFirst { it.title.equals(chart.title, ignoreCase = true) }
+        if (index < 0) updated.add(row) else updated[index] = row
+    }
+    return updated
+}
