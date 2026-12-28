@@ -2121,7 +2121,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val old = rediscover(chart.songs, System.currentTimeMillis(),
                     source.filter { it.title == YtMusicRepository.RECENT_TITLE }.flatMap { it.items }.mapNotNull { it.videoId }.toSet() +
                         likeStatuses.value.filterValues { it == LikeStatus.DISLIKE }.keys)
-                listOfNotNull(because, old) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
+                val discovery = discoveryShelves(source.flatMap { it.items }, heard +
+                    likeStatuses.value.filterValues { it == LikeStatus.DISLIKE }.keys +
+                    (weekly + radar + because?.items.orEmpty()).mapNotNull { it.videoId },
+                    chart.artists.mapNotNull { it.browseId }.toSet())
+                discovery + listOfNotNull(because, old) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
                     .filter { mix -> mix.items.size >= 3 && source.none { it.title.equals(mix.title, true) } }
             }
             if (mixes.isNotEmpty() && isCurrentHomeLoad(identity, generation) &&
@@ -4208,3 +4212,15 @@ internal fun rediscover(history: List<RankedSong>, now: Long, exclude: Set<Strin
     return if (items.isEmpty()) null else HomeShelf("Rediscover", items, "Last played at least 30 days ago")
 }
 private val onlineTrackId = Regex("[A-Za-z0-9_-]{11}")
+
+internal fun discoveryShelves(pool: List<ShelfItem>, excluded: Set<String>, knownArtists: Set<String>): List<HomeShelf> {
+    val artists = pool.asSequence().filter { it.videoId == null && it.browseId?.startsWith("UC") == true &&
+        it.browseId !in knownArtists && it.title.isNotBlank() }
+        .distinctBy { it.browseId }.distinctBy { it.title.trim().lowercase(Locale.ROOT) }.take(10).toList()
+    val songs = pool.asSequence().filter { !it.isVideo && !it.videoId.isNullOrBlank() &&
+        it.videoId !in excluded && it.subtitle.isNotBlank() }
+        .distinctBy { it.videoId }.distinctBy { it.subtitle.substringBefore(" · ").substringBefore(", ").trim().lowercase(Locale.ROOT) }
+        .take(12).toList()
+    return listOf(HomeShelf("New to You", songs), HomeShelf("Recommended Artists", artists))
+        .filter { it.items.isNotEmpty() }
+}

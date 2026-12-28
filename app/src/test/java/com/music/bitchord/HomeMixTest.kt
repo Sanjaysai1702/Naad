@@ -6,6 +6,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeMixTest {
+    @Test fun discoveryKeepsUnheardDistinctArtistsStable() {
+        val artist = ShelfItem("New artist", "Artist", null, null, "UC123")
+        val pool = listOf(artist, artist, artist.copy(browseId = "UC456", title = "Known"),
+            item("known"), item("new"), item("new"), item("same artist"), item("different").copy(subtitle = "Other"))
+        fun load() = discoveryShelves(pool, setOf("known"), setOf("UC456"))
+        assertEquals(load(), load())
+        assertEquals(listOf("new","different"), load().first().items.map { it.videoId })
+        assertEquals(listOf(artist), load().last().items)
+        assertTrue(discoveryShelves(emptyList(), emptySet(), emptySet()).isEmpty())
+        assertEquals(1, discoveryShelves(listOf(item("only")), emptySet(), emptySet()).single().items.size)
+    }
     @Test fun rediscoverRequiresOldRepeatListens() {
         val now = 40L * 86400000L
         val old = com.music.bitchord.data.stats.RankedSong(Song("12345678901", "Old", "Artist", null), 80000, 2, now - 30L * 86400000L)
