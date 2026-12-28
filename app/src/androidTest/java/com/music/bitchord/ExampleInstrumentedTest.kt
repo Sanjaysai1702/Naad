@@ -15,6 +15,7 @@ class ExampleInstrumentedTest {
     @Test fun launchAndRecreateAcrossAppearanceModes() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals("com.naad.app", context.packageName)
+        val originalGlass = AppSettings.liquidGlass.value
         val original = AppSettings.themeMode.value
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
@@ -23,7 +24,7 @@ class ExampleInstrumentedTest {
                     scenario.recreate()
                     scenario.onActivity {
                         assertEquals(mode, AppSettings.themeMode.value)
-                        assertTrue(AppSettings.liquidGlass.value)
+                        assertEquals(originalGlass, AppSettings.liquidGlass.value)
                         assertTrue(it.window.decorView.isAttachedToWindow)
                     }
                 }
