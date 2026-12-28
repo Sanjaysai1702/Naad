@@ -1788,4 +1788,10 @@
     <string name="connect_addon_already">%1$s już tu jest</string>
     <string name="connect_addon_failed">Nie udało się dodać %1$s</string>
     <string name="connect_footer">Działa w tej samej sieci Wi-Fi lub Ethernet, przez hotspot tego telefonu i przez udostępnianie internetu przez USB. Sparowany komputer łączy się ponownie sam, nawet po restarcie lub zmianie adresu IP.</string>
+    <string name="naad_update_now">Aktualizuj teraz</string>
+    <string name="naad_update_later">Później</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">System</string>
+    <string name="listen_together_official_server_dialog_message">Połączyć z zewnętrznym serwerem imprezy %1$s?</string>
+    <string name="lastfm_waiting_for_approval">Sprawdź i zatwierdź dostęp w Last.fm.</string>
 </resources>

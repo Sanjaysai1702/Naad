@@ -1707,4 +1707,10 @@
     <string name="connect_addon_already">%1$s已存在</string>
     <string name="connect_addon_failed">无法添加%1$s</string>
     <string name="connect_footer">适用于同一 Wi-Fi 或以太网、本手机的热点以及 USB 网络共享。已配对的电脑会自动重新连接，即使重启或 IP 地址变更后也一样。</string>
+    <string name="naad_update_now">立即更新</string>
+    <string name="naad_update_later">以后再说</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">跟随系统</string>
+    <string name="listen_together_official_server_dialog_message">连接到外部服务器以加入派对 %1$s？</string>
+    <string name="lastfm_waiting_for_approval">请在 Last.fm 上检查并批准访问权限。</string>
 </resources>

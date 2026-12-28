@@ -1505,4 +1505,10 @@
     <string name="connect_addon_already">%1$s از قبل اینجاست</string>
     <string name="connect_addon_failed">افزودن %1$s ممکن نشد</string>
     <string name="connect_footer">در همان شبکهٔ Wi-Fi یا اترنت، روی هات‌اسپات این گوشی و از طریق اشتراک اینترنت USB کار می‌کند. رایانهٔ جفت‌شده خودش دوباره وصل می‌شود، حتی پس از راه‌اندازی مجدد یا تغییر نشانی IP.</string>
+    <string name="naad_update_now">اکنون به‌روزرسانی کنید</string>
+    <string name="naad_update_later">بعداً</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">سیستم</string>
+    <string name="listen_together_official_server_dialog_message">برای مهمانی %1$s به سرور خارجی متصل شوید؟</string>
+    <string name="lastfm_waiting_for_approval">دسترسی را در Last.fm بررسی و تأیید کنید.</string>
 </resources>

@@ -1693,4 +1693,10 @@
     <string name="connect_addon_already">%1$s zaten burada</string>
     <string name="connect_addon_failed">%1$s eklenemedi</string>
     <string name="connect_footer">Aynı Wi-Fi veya Ethernet ağında, bu telefonun erişim noktasında ve USB üzerinden internet paylaşımında çalışır. Eşleştirilen bilgisayar, yeniden başlatma veya IP adresi değişikliğinden sonra bile kendiliğinden yeniden bağlanır.</string>
+    <string name="naad_update_now">Şimdi güncelle</string>
+    <string name="naad_update_later">Daha sonra</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">Sistem</string>
+    <string name="listen_together_official_server_dialog_message">%1$s partisi için harici sunucuya bağlanılsın mı?</string>
+    <string name="lastfm_waiting_for_approval">Last.fm üzerinden erişimi inceleyip onaylayın.</string>
 </resources>

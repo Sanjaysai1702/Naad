@@ -1736,4 +1736,10 @@
     <string name="connect_addon_already">%1$s ist bereits vorhanden</string>
     <string name="connect_addon_failed">%1$s konnte nicht hinzugefügt werden</string>
     <string name="connect_footer">Funktioniert im selben WLAN- oder Ethernet-Netzwerk, über den Hotspot dieses Telefons und per USB-Tethering. Ein gekoppelter PC verbindet sich von selbst wieder, auch nach einem Neustart oder einem Wechsel der IP-Adresse.</string>
+    <string name="naad_update_now">Jetzt aktualisieren</string>
+    <string name="naad_update_later">Später</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">System</string>
+    <string name="listen_together_official_server_dialog_message">Externem Server für Party %1$s beitreten?</string>
+    <string name="lastfm_waiting_for_approval">Zugriff auf Last.fm prüfen und bestätigen.</string>
 </resources>

@@ -1780,4 +1780,10 @@
     <string name="connect_addon_already">%1$s уже есть</string>
     <string name="connect_addon_failed">Не удалось добавить %1$s</string>
     <string name="connect_footer">Работает в одной сети Wi-Fi или Ethernet, через точку доступа этого телефона и через USB-модем. Сопряжённый ПК переподключается сам, даже после перезагрузки или смены IP-адреса.</string>
+    <string name="naad_update_now">Обновить сейчас</string>
+    <string name="naad_update_later">Позже</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">Системная</string>
+    <string name="listen_together_official_server_dialog_message">Подключиться к внешнему серверу вечеринки %1$s?</string>
+    <string name="lastfm_waiting_for_approval">Проверьте и подтвердите доступ на Last.fm.</string>
 </resources>

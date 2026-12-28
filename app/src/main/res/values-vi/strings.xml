@@ -1647,4 +1647,10 @@
     <string name="connect_addon_already">%1$s đã có ở đây</string>
     <string name="connect_addon_failed">Không thể thêm %1$s</string>
     <string name="connect_footer">Hoạt động trên cùng mạng Wi-Fi hoặc Ethernet, qua điểm phát sóng của điện thoại này và chia sẻ kết nối qua USB. Máy tính đã ghép đôi sẽ tự kết nối lại, kể cả sau khi khởi động lại hoặc đổi địa chỉ IP.</string>
+    <string name="naad_update_now">Cập nhật ngay</string>
+    <string name="naad_update_later">Để sau</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">Hệ thống</string>
+    <string name="listen_together_official_server_dialog_message">Kết nối máy chủ bên ngoài cho phòng %1$s?</string>
+    <string name="lastfm_waiting_for_approval">Kiểm tra và cấp quyền trên Last.fm.</string>
 </resources>

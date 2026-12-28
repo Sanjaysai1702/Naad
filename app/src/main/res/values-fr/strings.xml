@@ -1742,4 +1742,10 @@
     <string name="connect_addon_already">%1$s est déjà présente</string>
     <string name="connect_addon_failed">Impossible d’ajouter %1$s</string>
     <string name="connect_footer">Fonctionne sur le même réseau Wi-Fi ou Ethernet, sur le point d’accès de ce téléphone et en partage de connexion USB. Un PC associé se reconnecte tout seul, même après un redémarrage ou un changement d’adresse IP.</string>
+    <string name="naad_update_now">Mettre à jour</string>
+    <string name="naad_update_later">Plus tard</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">Système</string>
+    <string name="listen_together_official_server_dialog_message">Rejoindre la session %1$s sur un serveur externe ?</string>
+    <string name="lastfm_waiting_for_approval">Vérifiez et autorisez l’accès sur Last.fm.</string>
 </resources>

@@ -1746,4 +1746,10 @@
     <string name="connect_addon_already">%1$s כבר נמצא כאן</string>
     <string name="connect_addon_failed">לא ניתן להוסיף את %1$s</string>
     <string name="connect_footer">פועל באותה רשת Wi-Fi או Ethernet, בנקודה החמה של הטלפון ובשיתוף אינטרנט דרך USB. מחשב משויך מתחבר מחדש בעצמו, גם אחרי הפעלה מחדש או שינוי כתובת IP.</string>
+    <string name="naad_update_now">עדכון עכשיו</string>
+    <string name="naad_update_later">מאוחר יותר</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">מערכת</string>
+    <string name="listen_together_official_server_dialog_message">להתחבר לשרת חיצוני למסיבה %1$s?</string>
+    <string name="lastfm_waiting_for_approval">יש לבדוק ולאשר גישה ב־Last.fm.</string>
 </resources>

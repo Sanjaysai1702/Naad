@@ -1746,4 +1746,10 @@
     <string name="connect_addon_already">%1$s já está aqui</string>
     <string name="connect_addon_failed">Não foi possível adicionar %1$s</string>
     <string name="connect_footer">Funciona na mesma rede Wi-Fi ou Ethernet, no hotspot deste celular e por ancoragem USB. Um PC pareado se reconecta sozinho, mesmo após reiniciar ou mudar de endereço IP.</string>
+    <string name="naad_update_now">Atualizar agora</string>
+    <string name="naad_update_later">Mais tarde</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">Sistema</string>
+    <string name="listen_together_official_server_dialog_message">Conectar ao servidor externo para a festa %1$s?</string>
+    <string name="lastfm_waiting_for_approval">Confira e autorize o acesso no Last.fm.</string>
 </resources>

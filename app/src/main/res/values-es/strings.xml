@@ -1713,4 +1713,10 @@
     <string name="connect_addon_already">%1$s ya está aquí</string>
     <string name="connect_addon_failed">No se pudo añadir %1$s</string>
     <string name="connect_footer">Funciona en la misma red Wi-Fi o Ethernet, en el punto de acceso de este teléfono y mediante anclaje por USB. Un PC vinculado se vuelve a conectar solo, incluso tras reiniciarse o cambiar de dirección IP.</string>
+    <string name="naad_update_now">Actualizar ahora</string>
+    <string name="naad_update_later">Más tarde</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">Sistema</string>
+    <string name="listen_together_official_server_dialog_message">¿Conectarse al servidor externo para la fiesta %1$s?</string>
+    <string name="lastfm_waiting_for_approval">Revisa y autoriza el acceso en Last.fm.</string>
 </resources>

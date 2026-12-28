@@ -1707,4 +1707,10 @@
     <string name="connect_addon_already">%1$s sudah ada di sini</string>
     <string name="connect_addon_failed">Tidak bisa menambahkan %1$s</string>
     <string name="connect_footer">Berfungsi di jaringan Wi-Fi atau Ethernet yang sama, di hotspot ponsel ini, dan lewat tethering USB. PC yang sudah tersambung akan terhubung kembali sendiri, bahkan setelah dimulai ulang atau berganti alamat IP.</string>
+    <string name="naad_update_now">Perbarui sekarang</string>
+    <string name="naad_update_later">Nanti</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">Sistem</string>
+    <string name="listen_together_official_server_dialog_message">Hubungkan ke server eksternal untuk pesta %1$s?</string>
+    <string name="lastfm_waiting_for_approval">Periksa dan setujui akses di Last.fm.</string>
 </resources>

@@ -1583,4 +1583,10 @@
     <string name="connect_addon_already">%1$s은(는) 이미 있습니다</string>
     <string name="connect_addon_failed">%1$s을(를) 추가할 수 없습니다</string>
     <string name="connect_footer">같은 Wi-Fi 또는 이더넷 네트워크, 이 휴대전화의 핫스팟, USB 테더링에서 작동합니다. 페어링한 PC는 다시 시작하거나 IP 주소가 바뀌어도 자동으로 다시 연결됩니다.</string>
+    <string name="naad_update_now">지금 업데이트</string>
+    <string name="naad_update_later">나중에</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">시스템</string>
+    <string name="listen_together_official_server_dialog_message">파티 %1$s의 외부 서버에 연결할까요?</string>
+    <string name="lastfm_waiting_for_approval">Last.fm에서 접근 권한을 확인하고 승인하세요.</string>
 </resources>

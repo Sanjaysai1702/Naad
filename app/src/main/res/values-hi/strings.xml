@@ -1736,4 +1736,10 @@
     <string name="connect_addon_already">%1$s पहले से यहाँ है</string>
     <string name="connect_addon_failed">%1$s नहीं जोड़ा जा सका</string>
     <string name="connect_footer">यह उसी Wi-Fi या Ethernet नेटवर्क पर, इस फ़ोन के हॉटस्पॉट पर और USB टेदरिंग से काम करता है। पेयर किया गया PC रीस्टार्ट या IP पता बदलने के बाद भी अपने-आप दोबारा कनेक्ट हो जाता है।</string>
+    <string name="naad_update_now">अभी अपडेट करें</string>
+    <string name="naad_update_later">बाद में</string>
+    <string name="naad_installed_version">Naad %1$s (%2$d)</string>
+    <string name="naad_system_default">सिस्टम</string>
+    <string name="listen_together_official_server_dialog_message">पार्टी %1$s के लिए बाहरी सर्वर से जुड़ें?</string>
+    <string name="lastfm_waiting_for_approval">Last.fm पर अनुमति जाँचें और स्वीकार करें।</string>
 </resources>
