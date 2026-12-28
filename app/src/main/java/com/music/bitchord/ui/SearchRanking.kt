@@ -24,6 +24,26 @@ private fun normalize(value: String): String {
     return initials.replace(clean) { it.value.replace(" ", "") }
 }
 
+// Use only names, transliterations and release dates supplied by the catalogue.
+private val filmMarker = Regex("""\b(?:original (?:motion picture |film )?soundtrack|soundtrack|ost|movie|film)\b""")
+private val releaseYear = Regex("""\b(?:19|20)\d{2}\b""")
+private val aliasBoundary = Regex("""\s+(?:aka|a k a|[-–—])\s+|[()/|]""", RegexOption.IGNORE_CASE)
+
+private class FilmQuery(query: String) {
+    private val year = releaseYear.find(query)?.value
+    private fun key(name: String) = filmMarker.replace(releaseYear.replace(name, ""), "")
+        .filterNot { it.isWhitespace() }
+    private val wanted = key(query)
+
+    fun matches(raw: String, credit: String = ""): Boolean {
+        if (wanted.isEmpty()) return false
+        val date = releaseYear.find(raw)?.value ?: releaseYear.find(credit)?.value
+        if (year != null && date != year) return false
+        return key(normalize(raw)) == wanted ||
+            aliasBoundary.split(raw).any { key(normalize(it)) == wanted }
+    }
+}
+
 private enum class Match {
     INCIDENTAL_PODCAST, NONE, SUBSTRING, ALTERNATE, TWO_EDITS, TYPO, WORDS, PREFIX, PHRASE,
     ALBUM, CREDIT, TITLE_AND_CREDIT, TITLE, ENTITY,
@@ -42,8 +62,7 @@ private class SearchTerms(query: String) {
     private fun unwantedVersion(value: String, labels: Set<String>) =
         value.splitToSequence(' ').any { it in labels && versionLabel(it) !in requestedVersions }
 
-    private val movie = if (words.last() in setOf("movie", "film", "soundtrack"))
-        text.substringBeforeLast(' ', "").takeIf { it.isNotBlank() } else null
+    private val movie = if (filmMarker.containsMatchIn(text)) FilmQuery(text) else null
     private val wantsPodcast = words.any { it == "podcast" || it == "podcasts" || it == "episode" }
 
     fun match(row: SearchResult): Match = when (row) {
@@ -53,15 +72,11 @@ private class SearchTerms(query: String) {
             val title = normalize(row.item.title)
             when {
                 row.item.type == BrowseType.ARTIST && title == text -> Match.ENTITY
-                row.item.type == BrowseType.ALBUM && matchesMovie(title) -> Match.ENTITY
+                row.item.type == BrowseType.ALBUM && movie?.matches(row.item.title, row.item.subtitle) == true -> Match.ENTITY
                 else -> match(title, listOf(normalize(row.item.subtitle)))
             }
         }
     }
-
-    private fun matchesMovie(title: String): Boolean = movie != null &&
-        (title == movie || title.startsWith("$movie original motion picture soundtrack") ||
-            title.startsWith("$movie original soundtrack"))
 
     fun completion(match: Match, title: String): Int =
         if (match == Match.PREFIX || match == Match.PHRASE) normalize(title).length - text.length else 0
@@ -76,7 +91,7 @@ private class SearchTerms(query: String) {
         }
         val field = match(title, credits)
         val match = when {
-            album != null && field < Match.ALBUM && matchesMovie(album) -> Match.ALBUM
+            field < Match.ALBUM && movie?.matches(song.albumName.orEmpty()) == true -> Match.ALBUM
             field == Match.CREDIT && album == text && credits.indexOf(text) == credits.lastIndex -> Match.ALBUM
             else -> field
         }

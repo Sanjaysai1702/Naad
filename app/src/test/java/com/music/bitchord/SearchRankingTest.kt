@@ -14,6 +14,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchRankingTest {
+    @Test fun regionalFilmAliasesAndRemakesUseMetadata() {
+        fun album(id: String, name: String, date: String) =
+            SearchResult.Browse(BrowseItem(id, name, date, null, BrowseType.ALBUM))
+        val regional = album("regional", "బాహుబలి / Baahubali (Original Motion Picture Soundtrack)", "2015")
+        val fan = song("fan", "Baahubali movie fan mix")
+        for (query in listOf("Baahu Bali movie", "బాహుబలి soundtrack", "film Baahubali")) {
+            assertEquals(regional, rankSearchRows(query, listOf(fan, regional)).first())
+        }
+        val old = album("old", "Don", "Soundtrack · 1978")
+        val remake = album("new", "Don (Original Film Soundtrack)", "2006")
+        assertEquals(remake, rankSearchRows("Don movie 2006", listOf(old, remake)).first())
+        assertEquals(old, rankSearchRows("Don 1978 OST", listOf(remake, old)).first())
+        val track = song("song", "Theme", "Composer", "Don (2006) Original Soundtrack").song
+        assertEquals(listOf(track), rankLibrarySongs("Don 2006 film", listOf(track)))
+    }
+
     @Test fun albumVersionsCannotDisplaceAnOriginalOrHideItFromSupplement() = runTest {
         val original = song("studio", "Cinnamon Girl", "Lana Del Rey", "Norman")
         for (kind in listOf("Cover", "Karaoke", "Live", "Slowed", "Remix", "Instrumental")) {
