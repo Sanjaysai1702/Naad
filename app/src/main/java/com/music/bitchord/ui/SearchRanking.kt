@@ -13,7 +13,7 @@ private val separators = Regex("""[^\p{L}\p{M}\p{N}]+""")
 private val initials = Regex("""\b[a-z](?: [a-z]){1,3}\b""")
 private val alternateCredits = setOf("karaoke", "tribute", "covers", "instrumental")
 private val alternateTakes = setOf(
-    "karaoke", "cover", "tribute", "instrumental", "remix", "slowed", "sped", "nightcore", "acoustic", "live",
+    "karaoke", "cover", "covers", "tribute", "instrumental", "remix", "remixes", "slowed", "sped", "nightcore", "acoustic", "live",
 )
 
 // Keep vowel marks in Indian scripts. Fold Latin accents only for local comparisons.
@@ -32,6 +32,16 @@ private enum class Match {
 private class SearchTerms(query: String) {
     val text = normalize(query)
     private val words = text.split(' ')
+    private val requestedVersions = words.mapTo(mutableSetOf()) { versionLabel(it) }
+    private fun versionLabel(word: String) = when (word) {
+        "remixes" -> "remix"
+        "covers" -> "cover"
+        else -> word
+    }
+
+    private fun unwantedVersion(value: String, labels: Set<String>) =
+        value.splitToSequence(' ').any { it in labels && versionLabel(it) !in requestedVersions }
+
     private val movie = if (words.last() in setOf("movie", "film", "soundtrack"))
         text.substringBeforeLast(' ', "").takeIf { it.isNotBlank() } else null
     private val wantsPodcast = words.any { it == "podcast" || it == "podcasts" || it == "episode" }
@@ -77,10 +87,9 @@ private class SearchTerms(query: String) {
 
         // Some karaoke albums and cover artists list the exact studio title.
         // Never penalize a version the listener explicitly asked for.
-        val alternate = title.split(' ').any { it in alternateTakes && it !in words } ||
-            credits.any { credit ->
-                credit.split(' ').any { it in alternateCredits && it !in words }
-            }
+        val alternate = unwantedVersion(title, alternateTakes) ||
+            (album != null && unwantedVersion(album, alternateTakes)) ||
+            credits.any { unwantedVersion(it, alternateCredits) }
         return if (alternate) Match.ALTERNATE else match
     }
 

@@ -14,6 +14,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchRankingTest {
+    @Test fun albumVersionsCannotDisplaceAnOriginalOrHideItFromSupplement() = runTest {
+        val original = song("studio", "Cinnamon Girl", "Lana Del Rey", "Norman")
+        for (kind in listOf("Cover", "Karaoke", "Live", "Slowed", "Remix", "Instrumental")) {
+            val other = song("other", "Cinnamon Girl", "Lana Del Rey", "Cinnamon Girl ($kind)")
+            val rows = listOf(other, original)
+            for (q in listOf("Cinnamon Girl", "Cinnamon Girl Lana Del Rey")) {
+                assertEquals(original, rankSearchRows(q, rows, mapOf("other" to 9999)).first())
+                assertEquals(original.song, rankLibrarySongs(q, rows.map { it.song }).first())
+                assertEquals(rows, supplementSongMatches(q, listOf(other)) { Result.success(listOf(original)) })
+            }
+            assertEquals(other, rankSearchRows("Cinnamon Girl $kind", rows).first())
+        }
+    }
+
     @Test fun repeatedVideoIsShownOnceWithoutMergingDistinctRecordings() {
         val studio = song("a", "Animal")
         val other = song("b", "Animal")
