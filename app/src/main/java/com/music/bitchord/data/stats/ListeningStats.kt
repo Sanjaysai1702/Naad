@@ -723,6 +723,7 @@ object ListeningStats {
                             albumName = entry.album,
                         ),
                         ms = ms,
+                        lastPlayedMs = entry.last,
                         plays = plays,
                     )
                 }
@@ -1169,7 +1170,7 @@ data class ReplayMonthTop(val month: YearMonth, val song: RankedSong)
 private const val LONG_LISTEN_MS = 20 * 60_000L
 
 /** A song row, which keeps the whole [Song] so tapping it can play it. */
-data class RankedSong(val song: Song, val ms: Long, val plays: Int)
+data class RankedSong(val song: Song, val ms: Long, val plays: Int, val lastPlayedMs: Long = 0)
 
 /**
  * Orders songs by time listened and times played together, so a short track

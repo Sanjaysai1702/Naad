@@ -6,6 +6,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeMixTest {
+    @Test fun rediscoverRequiresOldRepeatListens() {
+        val now = 40L * 86400000L
+        val old = com.music.bitchord.data.stats.RankedSong(Song("12345678901", "Old", "Artist", null), 80000, 2, now - 30L * 86400000L)
+        assertNull(rediscover(emptyList(), now, emptySet()))
+        assertNull(rediscover(listOf(old.copy(lastPlayedMs = now), old.copy(lastPlayedMs = 0), old.copy(plays = 1)), now, emptySet()))
+        assertNull(rediscover(listOf(old), now, setOf(old.song.videoId)))
+        assertEquals("Old", rediscover(listOf(old, old), now, emptySet())!!.items.single().title)
+    }
     private fun item(id: String) = ShelfItem(id, "Artist", null, id, null)
     @Test fun seedMustBePlayedAndRecent() {
         val seed = Song("a", "Actual song", "Artist", null)

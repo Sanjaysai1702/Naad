@@ -21,6 +21,7 @@ import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.AppleArtistPhotos
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.TopPick
+import com.music.bitchord.data.stats.RankedSong
 import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.data.stats.ReplayPeriod
 import android.util.Log
@@ -1887,7 +1888,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         navigator.onDetailStackShrunk(0)
     }
 
-    private val catalogId = Regex("[A-Za-z0-9_-]{11}")
+
     private var recentReleases: List<ShelfItem> = emptyList()
 
     fun loadHome() {
@@ -2106,7 +2107,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Fill quiet catalog days with real favourites. Only online IDs can
                 // be represented by a ShelfItem without losing a local file URI.
                 val favourites = chart.songs.asSequence().map { it.song }
-                    .filter { it.localUri == null && !it.isVideo && catalogId.matches(it.videoId) }
+                    .filter { it.localUri == null && !it.isVideo && onlineTrackId.matches(it.videoId) }
                     .take(48).map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null) }
                     .toList()
                 val dailyPool = (candidates.filter { it.videoId in heard } + favourites)
@@ -2117,7 +2118,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     chart.songs.filter { it.plays > 0 }.map { it.song }, candidates,
                     likeStatuses.value.filterValues { it == LikeStatus.DISLIKE }.keys
                 )
-                listOfNotNull(because) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
+                val old = rediscover(chart.songs, System.currentTimeMillis(),
+                    source.filter { it.title == YtMusicRepository.RECENT_TITLE }.flatMap { it.items }.mapNotNull { it.videoId }.toSet() +
+                        likeStatuses.value.filterValues { it == LikeStatus.DISLIKE }.keys)
+                listOfNotNull(because, old) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
                     .filter { mix -> mix.items.size >= 3 && source.none { it.title.equals(mix.title, true) } }
             }
             if (mixes.isNotEmpty() && isCurrentHomeLoad(identity, generation) &&
@@ -4193,3 +4197,14 @@ internal fun becauseShelf(recents: List<ShelfItem>, played: List<Song>, candidat
     }.distinctBy { it.videoId }.distinctBy { it.title.trim().lowercase(Locale.ROOT) }.take(6).toList()
     return if (picks.isEmpty()) null else HomeShelf(BECAUSE_SHELF, picks, seed.title)
 }
+
+internal fun rediscover(history: List<RankedSong>, now: Long, exclude: Set<String>): HomeShelf? {
+    val cutoff = now - 30L * 86_400_000L
+    val items = history.asSequence().filter { it.plays >= 2 && it.lastPlayedMs in 1L..cutoff }
+        .map { it.song }.filter { !it.isVideo && !it.isPodcast && it.localUri == null &&
+            it.videoId !in exclude && it.videoId.matches(onlineTrackId) }
+        .distinctBy { it.videoId }.take(12)
+        .map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null) }.toList()
+    return if (items.isEmpty()) null else HomeShelf("Rediscover", items, "Last played at least 30 days ago")
+}
+private val onlineTrackId = Regex("[A-Za-z0-9_-]{11}")
