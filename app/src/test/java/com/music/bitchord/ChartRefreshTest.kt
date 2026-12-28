@@ -7,6 +7,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChartRefreshTest {
+    @Test fun filtersOnlyExplicitChartMetadata() {
+        val rows = listOf("India · Telugu", "India · Hindi", "United States · English", "Untitled")
+            .map { ShelfItem("Top Songs", it, null, null, it) }
+        val options = com.music.bitchord.ui.screens.ChartOptions(HomeShelf("Charts", rows))
+        assertEquals(listOf("India","United States"), options.regions)
+        assertEquals(rows.take(2), options.select("India", null))
+        assertEquals(rows.take(1), options.select("India", "Telugu"))
+        assertTrue(options.select("United States", "Hindi").isEmpty())
+        assertTrue(options.select("France", null).isEmpty())
+        assertEquals(rows, options.select(null, null))
+    }
     private fun trending(id: String) = HomeShelf("Trending", listOf(ShelfItem(id, "", null, id, null)))
 
     @Test fun hourlyAndManualRefreshKeepLastGoodUntilReconnect() {

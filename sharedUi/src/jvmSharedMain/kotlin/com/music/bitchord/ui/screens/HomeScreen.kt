@@ -40,6 +40,10 @@ import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -463,8 +467,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
             HomeLayout.FIND_YOUR_MOOD -> item(key = "find-your-mood") {
                 FindYourMoodShelf(onMoodClick!!, onMoodsShowAll, moodSeed)
             }
-            else -> shelfByKey[section.key]?.let { shelf ->
+            else -> shelfByKey[section.key]?.let { original ->
                 item(key = section.key) {
+                    val shelf = if (original.subtitle.startsWith("YouTube Music · ") && original.subtitle.contains(" · Cached "))
+                        chartSelection(original) ?: return@item else original
                     val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
                     if (section.key == speedDialKey) {
                         val title = stringResource(Res.string.speed_dial)
@@ -1293,5 +1299,58 @@ internal fun ShelfCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+private val chartCountries by lazy {
+    java.util.Locale.getISOCountries().map { java.util.Locale("", it).getDisplayCountry(java.util.Locale.ENGLISH) }
+        .filter { it.length > 2 }.toSet() + "Global"
+}
+private val chartLanguages by lazy {
+    java.util.Locale.getISOLanguages().map { java.util.Locale(it).getDisplayLanguage(java.util.Locale.ENGLISH) }
+        .filter { it.length > 2 }.toSet()
+}
+
+class ChartOptions(private val shelf: HomeShelf) {
+    private val labels = shelf.items.map { item ->
+        (item.title + " · " + item.subtitle).split(Regex("""\s+[-–—]\s+|[·|(),:]"""))
+            .map { it.trim().removePrefix("Top Songs in ").removePrefix("Trending in ") }.toSet()
+    }
+    val regions = labels.flatten().filter { it in chartCountries }.distinct().sorted()
+    val languages = labels.flatten().filter { it in chartLanguages }.distinct().sorted()
+    fun select(region: String?, language: String?) = shelf.items.filterIndexed { index, _ ->
+        (region == null || region in labels[index]) && (language == null || language in labels[index])
+    }
+}
+
+@Composable
+private fun chartSelection(shelf: HomeShelf): HomeShelf? {
+    val options = remember(shelf) { ChartOptions(shelf) }
+    var region by rememberSaveable { mutableStateOf<String?>(null) }
+    var language by rememberSaveable { mutableStateOf<String?>(null) }
+    Row {
+        chartMenu("All regions", options.regions, region) { region = it }
+        chartMenu("All languages", options.languages, language) { language = it }
+    }
+    val filtered = options.select(region, language)
+    if (filtered.isEmpty()) {
+        Text("No chart is tagged for this combination. Select all regions or languages.")
+        return null
+    }
+    return shelf.copy(items = filtered)
+}
+
+@Composable
+private fun chartMenu(label: String, choices: List<String>, selection: String?, choose: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        TextButton(onClick = { open = true }) { Text(selection ?: label) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(label) }, onClick = { choose(null); open = false })
+            if (choices.isEmpty()) Text("No tags supplied for this chart")
+            choices.forEach { choice ->
+                DropdownMenuItem(text = { Text(choice) }, onClick = { choose(choice); open = false })
+            }
+        }
     }
 }
