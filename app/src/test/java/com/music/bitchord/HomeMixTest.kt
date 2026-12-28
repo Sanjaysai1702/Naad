@@ -6,6 +6,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeMixTest {
+    @Test fun stablePeriodsAndDistinctReleaseRows() {
+        val tracks = (0..30).map { item("track$it") }
+        val radar = releasePicks(listOf(tracks[0], tracks[0], tracks[1]), setOf("track1"))
+        assertEquals(listOf(tracks.first()), radar)
+        assertTrue(releasePicks(emptyList(), emptySet()).isEmpty())
+        fun picks(day: Long, pool: List<ShelfItem> = tracks) = periodPicks(pool, setOf("track0"), day)
+        assertEquals(picks(1), picks(1, tracks.reversed()))
+        assertNotEquals(picks(1), picks(2))
+        fun week(day: Long) = picks(Math.floorDiv(day + 3, 7))
+        assertEquals(week(4), week(10))
+        assertNotEquals(week(10), week(11))
+        assertFalse(week(4).contains(tracks[0]))
+        assertEquals(listOf(tracks[1]), picks(1, tracks.take(2)))
+    }
     @Test fun likesFollowAccountAndLayoutAcrossReloads() {
         val a = Song("12345678901", "First", "Artist", null)
         val b = a.copy(videoId = "22345678902", title = "Second")

@@ -2094,16 +2094,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     .filter { it.length >= 3 }
                 val artistPatterns = artists.map { Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(it) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) }
                 fun familiar(item: ShelfItem) = artistPatterns.any { it.containsMatchIn(item.subtitle) }
-                val radar = releases.filter { (it.videoId != null || it.browseId != null) &&
-                    it.videoId !in heard && familiar(it) }.distinctBy { it.videoId ?: it.browseId }.take(12)
+                val blocked = likeStatuses.value.filterValues { it == LikeStatus.DISLIKE }.keys
                 val candidates = source.flatMap { it.items }
-                    .filter { !it.videoId.isNullOrBlank() && !it.isVideo }.distinctBy { it.videoId }
+                    .filter { !it.videoId.isNullOrBlank() && !it.isVideo && it.videoId !in blocked }.distinctBy { it.videoId }
                 val day = java.time.LocalDate.now().toEpochDay()
-                val week = Math.floorDiv(day + 3L, 7L)
-                val weekly = candidates.asSequence()
-                    .filter { it.videoId !in heard && familiar(it) && it !in radar }
-                    .sortedBy { it.videoId }.toList().shuffled(kotlin.random.Random(week))
-                    .take(12)
+                val radar = releasePicks(releases.filter(::familiar), heard + blocked)
+                val weekly = periodPicks(candidates.filter(::familiar), heard + radar.mapNotNull { it.videoId }, Math.floorDiv(day + 3L, 7L))
                 // Fill quiet catalog days with real favourites. Only online IDs can
                 // be represented by a ShelfItem without losing a local file URI.
                 val favourites = chart.songs.asSequence().map { it.song }
@@ -2112,7 +2108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     .toList()
                 val dailyPool = (candidates.filter { it.videoId in heard } + favourites)
                     .distinctBy { it.videoId }
-                val daily = dailyPool.shuffled(kotlin.random.Random(day)).take(12)
+                val daily = periodPicks(dailyPool, blocked, day)
                 val because = if (AppSettings.hideRecents.value) null else becauseShelf(
                     source.firstOrNull { it.title == YtMusicRepository.RECENT_TITLE }?.items.orEmpty(),
                     chart.songs.filter { it.plays > 0 }.map { it.song }, candidates,
@@ -2131,7 +2127,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     .map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null) }.toList()
                 val replay = if (mostPlayed.isEmpty()) null else HomeShelf("Most Played", mostPlayed, "On this device")
                 discovery + listOfNotNull(because, old, replay) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
-                    .filter { mix -> mix.items.size >= 3 && source.none { it.title.equals(mix.title, true) } }
+                    .filter { mix -> mix.items.isNotEmpty() && source.none { it.title.equals(mix.title, true) } }
             }
             if (mixes.isNotEmpty() && isCurrentHomeLoad(identity, generation) &&
                 (_home.value as? UiState.Success)?.data === source) {
@@ -4245,3 +4241,13 @@ internal fun withHomeLikes(rows: List<HomeShelf>, signedIn: Boolean, accountLike
     val rest = rows.filterNot { it.title.equals("Liked Songs", true) }
     return if (items.isEmpty()) rest else listOf(HomeShelf("Liked Songs", items)) + rest
 }
+
+// Input is exclusively the provider new-releases page. No guessed dates or fallback catalogue hits.
+internal fun releasePicks(releases: List<ShelfItem>, excluded: Set<String>): List<ShelfItem> =
+    releases.asSequence().filter { !it.isVideo && it.videoId !in excluded &&
+        (!it.videoId.isNullOrBlank() || !it.browseId.isNullOrBlank()) }
+        .distinctBy { it.videoId ?: it.browseId }.take(12).toList()
+
+internal fun periodPicks(pool: List<ShelfItem>, excluded: Set<String>, period: Long): List<ShelfItem> =
+    pool.filter { !it.videoId.isNullOrBlank() && it.videoId !in excluded }
+        .distinctBy { it.videoId }.sortedBy { it.videoId }.shuffled(kotlin.random.Random(period)).take(12)
