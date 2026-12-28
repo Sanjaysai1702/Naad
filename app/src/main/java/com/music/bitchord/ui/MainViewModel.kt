@@ -2112,7 +2112,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val dailyPool = (candidates.filter { it.videoId in heard } + favourites)
                     .distinctBy { it.videoId }
                 val daily = dailyPool.shuffled(kotlin.random.Random(day)).take(12)
-                listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
+                val because = if (AppSettings.hideRecents.value) null else becauseShelf(
+                    source.firstOrNull { it.title == YtMusicRepository.RECENT_TITLE }?.items.orEmpty(),
+                    chart.songs.filter { it.plays > 0 }.map { it.song }, candidates,
+                    likeStatuses.value.filterValues { it == LikeStatus.DISLIKE }.keys
+                )
+                listOfNotNull(because) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
                     .filter { mix -> mix.items.size >= 3 && source.none { it.title.equals(mix.title, true) } }
             }
             if (mixes.isNotEmpty() && isCurrentHomeLoad(identity, generation) &&
@@ -2373,7 +2378,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Optimistically remove only the first entry whose feedbackToken matches, so the list updates immediately without a loading flash
                 val current = _history.value
                 if (current is UiState.Success) {
+                    val removed = current.data.firstOrNull { it.feedbackToken == token }?.videoId
                     _history.value = current.copy(data = current.data.filterNot { it.feedbackToken == token })
+                    val homeRows = (_home.value as? UiState.Success)?.data
+                    if (homeRows != null) _home.value = UiState.Success(withoutReason(homeRows, removed))
                 }
                 // Invalidate the in-memory history cache so the next load fetches fresh data from YouTube
                 YtMusicRepository.invalidateHistoryCache()
@@ -4164,4 +4172,24 @@ internal fun mergeCharts(existing: List<HomeShelf>, incoming: List<HomeShelf>, r
         if (index < 0) updated.add(row) else updated[index] = row
     }
     return updated
+}
+
+internal const val BECAUSE_SHELF = "Because You Listened To"
+internal fun withoutReason(rows: List<HomeShelf>, removed: String?): List<HomeShelf> =
+    rows.filterNot { it.title == BECAUSE_SHELF }.map { shelf ->
+        if (shelf.title == YtMusicRepository.RECENT_TITLE) shelf.copy(items = shelf.items.filterNot { it.videoId == removed })
+        else shelf
+    }.filter { it.items.isNotEmpty() }
+
+internal fun becauseShelf(recents: List<ShelfItem>, played: List<Song>, candidates: List<ShelfItem>, hidden: Set<String>): HomeShelf? {
+    val known = played.associateBy { it.videoId }
+    val seed = recents.firstNotNullOfOrNull { known[it.videoId]?.takeIf { song ->
+        !song.isPodcast && song.artist.isNotBlank() && song.videoId !in hidden
+    } } ?: return null
+    val recentIds = recents.mapTo(hashSetOf()) { it.videoId }
+    val picks = candidates.asSequence().filter { row ->
+        !row.videoId.isNullOrBlank() && !row.isVideo && row.videoId !in hidden && row.videoId !in recentIds &&
+            row.subtitle.split(" · ", ", ", " & ").any { it.trim().equals(seed.artist, true) }
+    }.distinctBy { it.videoId }.distinctBy { it.title.trim().lowercase(Locale.ROOT) }.take(6).toList()
+    return if (picks.isEmpty()) null else HomeShelf(BECAUSE_SHELF, picks, seed.title)
 }
