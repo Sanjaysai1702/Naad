@@ -5,6 +5,8 @@ import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.sources.TrackMatcher
+import com.music.bitchord.ui.screens.languageTag
+import com.music.bitchord.ui.screens.musicLanguageTag
 import java.text.Normalizer
 import java.util.Locale
 import kotlinx.coroutines.withTimeoutOrNull
@@ -63,7 +65,7 @@ private val castFilms = mapOf(
 )
 
 private class SearchTerms(query: String) {
-    private val films = castFilms[normalize(query)]
+
     private fun castMatch(album: String?): Boolean {
         if (films == null || album == null) return false
         val name = filmMarker.replace(album, "").trim()
@@ -71,7 +73,14 @@ private class SearchTerms(query: String) {
         val film = releaseYear.replace(name, "").trim()
         return film in films && (year == null || year == if (film == "rrr") "2022" else "2024")
     }
-    val text = normalize(query)
+    private val rawQuery = normalize(query)
+    private val language = languageTag.find(rawQuery)?.value?.takeIf {
+        rawQuery.endsWith(" $it")
+    }
+    val text = language?.let { rawQuery.removeSuffix(" $it") } ?: rawQuery
+    fun preferred(song: Song?): Boolean = language != null && song != null &&
+        musicLanguageTag(song)?.equals(language, ignoreCase = true) == true
+    private val films = castFilms[text]
     private val words = text.split(' ')
     private val requestedVersions = words.mapTo(mutableSetOf()) { versionLabel(it) }
     private fun versionLabel(word: String) = when (word) {
@@ -123,7 +132,7 @@ private class SearchTerms(query: String) {
             song.artists.forEach { add(normalize(it.name)) }
             album?.let { add(it) }
         }
-        val field = match(title, credits)
+        val field = if (title == rawQuery) Match.TITLE else match(title, credits)
         val match = when {
             composerMatch && field < Match.CREDIT -> Match.CREDIT
             field < Match.ALBUM && castMatch(album) -> Match.ALBUM
@@ -257,10 +266,11 @@ internal fun rankLibrarySongs(query: String, songs: List<Song>): List<Song> {
         val match = terms.match(song)
         if (match == Match.NONE) null else song to match
     }.sortedWith(compareByDescending<Pair<Song, Match>> { it.second }
+        .thenByDescending { terms.preferred(it.first) }
         .thenBy { terms.completion(it.second, it.first.title) }).map { it.first }
 }
 
-private data class RankedRow(val row: SearchResult, val match: Match, val completion: Int, val plays: Int)
+private data class RankedRow(val row: SearchResult, val match: Match, val completion: Int, val preferred: Boolean, val plays: Int)
 
 internal fun rankSearchRows(
     query: String,
@@ -273,8 +283,8 @@ internal fun rankSearchRows(
         val match = terms.match(row)
         val count = if (match <= Match.NONE) 0 else row.track?.let { plays[it.videoId] } ?: 0
         val title = row.track?.title ?: (row as SearchResult.Browse).item.title
-        RankedRow(row, match, terms.completion(match, title), count)
-    }.sortedWith(compareByDescending<RankedRow> { it.match }.thenBy { it.completion }.thenByDescending { it.plays })
+        RankedRow(row, match, terms.completion(match, title), terms.preferred(row.track), count)
+    }.sortedWith(compareByDescending<RankedRow> { it.match }.thenByDescending { it.preferred }.thenBy { it.completion }.thenByDescending { it.plays })
         .map { it.row }
 
     val unique = ranked.distinctBy { it.track?.videoId?.takeIf { id -> id.isNotBlank() } ?: it }

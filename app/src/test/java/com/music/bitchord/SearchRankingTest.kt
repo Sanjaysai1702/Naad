@@ -14,6 +14,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchRankingTest {
+    @Test fun explicitLanguageBreaksTiesBeforeLocalHistory() {
+        val tracks = listOf("Hindi", "Telugu", "English").map { song(it, "Animal", album = "Film ($it)") }
+        val rows = listOf(song("hit", "Animals")) + tracks
+        val plays = mapOf("hit" to 50000, "English" to 500)
+        for (track in tracks) {
+            val query = "Animal " + track.song.videoId
+            assertEquals(track, rankSearchRows(query, rows).first())
+            assertEquals(track, rankSearchRows(query, rows, plays).first())
+            assertEquals(track.song, rankLibrarySongs(query, rows.map { it.song }).first())
+        }
+        assertEquals(tracks.first(), rankSearchRows("Animal", rows).first())
+        assertEquals(tracks.last(), rankSearchRows("Animal", rows, plays).first())
+    }
     @Test fun composerIsIndependentOfVocalist() {
         val instrumental = song("score", "Theme", "Orchestra").song.copy(composer = "A. R. Rahman")
         val singer = song("vocal", "Song", "AR Rahman").song

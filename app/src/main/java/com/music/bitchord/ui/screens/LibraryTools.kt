@@ -72,7 +72,7 @@ internal fun LibraryTools(play: (List<Song>, Int) -> Unit) {
     }
 }
 
-private val languageTag = Regex("""\b(Telugu|Hindi|Tamil|Malayalam|Kannada|Punjabi|English|Bengali|Marathi|Gujarati|Korean|Spanish|Japanese|French|Bhojpuri)\b""", RegexOption.IGNORE_CASE)
+internal val languageTag = Regex("""\b(Telugu|Hindi|Tamil|Malayalam|Kannada|Punjabi|English|Bengali|Marathi|Gujarati|Korean|Spanish|Japanese|French|Bhojpuri)\b""", RegexOption.IGNORE_CASE)
 internal fun musicLanguageTag(song: Song): String? =
     languageTag.find(song.title + " " + song.albumName.orEmpty())?.value?.lowercase()?.replaceFirstChar { it.uppercase() }
 
