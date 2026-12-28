@@ -66,14 +66,17 @@ private class Ink(path: String, weight: Float) {
 }
 
 @Composable
-internal fun NaadOpening(content: @Composable () -> Unit) {
-    var visible by remember { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+internal fun NaadOpening(launchId: Int, content: @Composable () -> Unit) {
+    var visible by remember(launchId) { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
     Box(Modifier.fillMaxSize()) {
         content()
         if (visible) {
-            val time = remember { Animatable(0f) }
-            LaunchedEffect(Unit) {
-                time.animateTo(1f, tween(1740, easing = LinearEasing))
+            val time = remember(launchId) { Animatable(0f) }
+            LaunchedEffect(launchId) {
+                // Let the first layout reach the screen before timing the pen strokes.
+                withFrameNanos { }
+                withFrameNanos { }
+                time.animateTo(1f, tween(2050, easing = LinearEasing))
                 visible = false
             }
             val mark = remember { Ink("M18 72C27 72 29 59 29 45C29 31 32 22 40 22C48 22 51 31 51 45C51 59 54 68 62 68C70 68 73 56 73 39C73 22 77 12 85 12C93 12 96 23 96 39C96 56 99 72 108 72", 9f) }
