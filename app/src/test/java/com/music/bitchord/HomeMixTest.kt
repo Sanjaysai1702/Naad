@@ -6,6 +6,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeMixTest {
+    @Test fun timeLikesAndCapsAffectHomeOnly() {
+        val a = com.music.bitchord.data.stats.RankedSong(Song("a","Animal","Artist",null), 30000, 2)
+        val b = a.copy(song = a.song.copy(videoId="b", title="Animals"), ms=240000)
+        fun ranked(likes: Map<String, LikeStatus>) = tasteOrder(listOf(a,b), likes, 1000, emptySet()) { emptyList() }
+        assertEquals(b, ranked(emptyMap()).first())
+        assertEquals(a, ranked(mapOf("a" to LikeStatus.LIKE)).first())
+        val max = a.copy(plays=10)
+        assertEquals(max, tasteOrder(listOf(max,b.copy(plays=10000, ms=a.ms)), emptyMap(), 1000, emptySet()) { emptyList() }.first())
+        assertEquals(a.song, rankLibrarySongs("Animal", listOf(b.song,a.song)).first())
+    }
     @Test fun stablePeriodsAndDistinctReleaseRows() {
         val tracks = (0..30).map { item("track$it") }
         val radar = releasePicks(listOf(tracks[0], tracks[0], tracks[1]), setOf("track1"))

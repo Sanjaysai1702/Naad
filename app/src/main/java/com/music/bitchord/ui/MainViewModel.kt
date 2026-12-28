@@ -2090,7 +2090,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val releases = recentReleases
             val mixes = withContext(Dispatchers.Default) {
                 val heard = chart.songs.mapTo(hashSetOf()) { it.song.videoId }
-                val artists = chart.artists.take(12).map { it.title.trim().lowercase(Locale.ROOT) }
+                val taste = tasteOrder(chart.songs, likeStatuses.value, System.currentTimeMillis(),
+                    chart.genres.take(3).map { it.title }.toSet(), com.music.bitchord.data.stats.ArtistFacts::genresFor)
+                val artists = taste.map { it.song.artist.trim().lowercase(Locale.ROOT) }.distinct().take(12)
                     .filter { it.length >= 3 }
                 val artistPatterns = artists.map { Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(it) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE) }
                 fun familiar(item: ShelfItem) = artistPatterns.any { it.containsMatchIn(item.subtitle) }
@@ -2102,13 +2104,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val weekly = periodPicks(candidates.filter(::familiar), heard + radar.mapNotNull { it.videoId }, Math.floorDiv(day + 3L, 7L))
                 // Fill quiet catalog days with real favourites. Only online IDs can
                 // be represented by a ShelfItem without losing a local file URI.
-                val favourites = chart.songs.asSequence().map { it.song }
+                val favourites = taste.asSequence().map { it.song }
                     .filter { it.localUri == null && !it.isVideo && onlineTrackId.matches(it.videoId) }
                     .take(48).map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null) }
                     .toList()
-                val dailyPool = (candidates.filter { it.videoId in heard } + favourites)
+                val dailyPool = (favourites + candidates.filter { it.videoId in heard })
                     .distinctBy { it.videoId }
-                val daily = periodPicks(dailyPool, blocked, day)
+                val daily = periodPicks(dailyPool.take(24), blocked, day)
                 val because = if (AppSettings.hideRecents.value) null else becauseShelf(
                     source.firstOrNull { it.title == YtMusicRepository.RECENT_TITLE }?.items.orEmpty(),
                     chart.songs.filter { it.plays > 0 }.map { it.song }, candidates,
@@ -4251,3 +4253,19 @@ internal fun releasePicks(releases: List<ShelfItem>, excluded: Set<String>): Lis
 internal fun periodPicks(pool: List<ShelfItem>, excluded: Set<String>, period: Long): List<ShelfItem> =
     pool.filter { !it.videoId.isNullOrBlank() && it.videoId !in excluded }
         .distinctBy { it.videoId }.sortedBy { it.videoId }.shuffled(kotlin.random.Random(period)).take(12)
+
+internal fun tasteOrder(history: List<RankedSong>, ratings: Map<String, LikeStatus>, now: Long,
+                        genres: Set<String>, genresOf: (String) -> List<String>): List<RankedSong> {
+    val tagged = history.filterNot { ratings[it.song.videoId] == LikeStatus.DISLIKE }
+        .map { it to com.music.bitchord.ui.screens.musicLanguageTag(it.song) }
+    val language = tagged.mapNotNull { it.second }.groupingBy { it }.eachCount()
+        .filterValues { it >= 3 }.maxByOrNull { it.value }?.key
+    return tagged.map { (row, tag) ->
+        val points = row.ms.coerceIn(0L, 1800000L) / 30000 + row.plays.coerceIn(0, 10) * 2 +
+            (if (ratings[row.song.videoId] == LikeStatus.LIKE) 25 else 0) +
+            (if (row.lastPlayedMs > 0 && now - row.lastPlayedMs in 0..604800000L) 8 else 0) +
+            (if (language != null && language == tag) 5 else 0) +
+            (if (genres.isNotEmpty() && genresOf(row.song.artist).any { it in genres }) 5 else 0)
+        row to points
+    }.sortedByDescending { it.second }.map { it.first }
+}

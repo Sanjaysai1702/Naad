@@ -37,7 +37,7 @@ Work through one section at a time. For each row, inspect existing behavior, fil
 
 | ID / status | Problem | Required change and optimization | Verification |
 |---|---|---|---|
-| [ ] P1 🟠 | Play counts alone miss listening intent | Weight actual listening time, likes, recency, language and genre. Reuse local aggregates and cap repeated plays. | Compare equal play counts with different durations and likes. Confirm explicit searches override preferences. |
+| [x] P1 ✅ | Play counts alone miss listening intent | Weight actual listening time, likes, recency, language and genre. Reuse local aggregates and cap repeated plays. | Compare equal play counts with different durations and likes. Confirm explicit searches override preferences.  HomeMixTest passed equal plays, different duration, like reversal, repeat cap and exact title search. Uses local genre and language metadata only. |
 | [ ] P2 ⚪ | Early skips and completion are not reliably captured | Track played intervals and completion locally. Distinguish manual skips from seeking, calls, buffering, track errors and pauses. | Test short and long tracks, repeats, seeks and network drops. Never count stalled time. |
 | [ ] P3 ⚪ | Time-of-day preferences missing | Use coarse local time periods only after enough history. Avoid background polling. | Test morning, evening, timezone changes and a new profile. |
 | [ ] P4 🟠 | Recommendations repeat or drift away from taste | Limit consecutive artist repetition, rotate unseen items and allow feedback or reset. Keep listening profiles isolated. | Compare repeated sessions and two opposing listening profiles. Confirm reset clears influence. |
