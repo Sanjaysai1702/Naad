@@ -2125,7 +2125,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     likeStatuses.value.filterValues { it == LikeStatus.DISLIKE }.keys +
                     (weekly + radar + because?.items.orEmpty()).mapNotNull { it.videoId },
                     chart.artists.mapNotNull { it.browseId }.toSet())
-                discovery + listOfNotNull(because, old) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
+                val mostPlayed = chart.songs.asSequence().filter { it.plays > 1 && onlineTrackId.matches(it.song.videoId) &&
+                    likeStatuses.value[it.song.videoId] != LikeStatus.DISLIKE }
+                    .sortedByDescending { it.plays }.take(12).map { it.song }
+                    .map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null) }.toList()
+                val replay = if (mostPlayed.isEmpty()) null else HomeShelf("Most Played", mostPlayed, "On this device")
+                discovery + listOfNotNull(because, old, replay) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
                     .filter { mix -> mix.items.size >= 3 && source.none { it.title.equals(mix.title, true) } }
             }
             if (mixes.isNotEmpty() && isCurrentHomeLoad(identity, generation) &&
@@ -4223,4 +4228,20 @@ internal fun discoveryShelves(pool: List<ShelfItem>, excluded: Set<String>, know
         .take(12).toList()
     return listOf(HomeShelf("New to You", songs), HomeShelf("Recommended Artists", artists))
         .filter { it.items.isNotEmpty() }
+}
+
+internal fun withHomeLikes(rows: List<HomeShelf>, signedIn: Boolean, accountLikes: List<Song>,
+                          deviceLikes: List<Song>, ratings: Map<String, LikeStatus>, current: Song?): List<HomeShelf> {
+    val liked = if (signedIn) accountLikes else deviceLikes
+    val candidates = (if (signedIn && current != null && ratings[current.videoId] == LikeStatus.LIKE)
+        listOf(current) else emptyList()) + liked
+    val cards = candidates.asSequence().filter { song ->
+        onlineTrackId.matches(song.videoId) && song.localUri == null &&
+            (!signedIn || (ratings[song.videoId] ?: LikeStatus.LIKE) == LikeStatus.LIKE)
+    }.map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null) }
+    val other = if (!signedIn) emptySequence() else rows.asSequence().flatMap { it.items.asSequence() }
+        .filter { ratings[it.videoId] == LikeStatus.LIKE }
+    val items = (cards + other).distinctBy { it.videoId }.take(20).toList()
+    val rest = rows.filterNot { it.title.equals("Liked Songs", true) }
+    return if (items.isEmpty()) rest else listOf(HomeShelf("Liked Songs", items)) + rest
 }

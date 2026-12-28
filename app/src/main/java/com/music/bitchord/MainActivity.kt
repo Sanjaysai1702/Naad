@@ -926,7 +926,7 @@ private fun BitChordApp(
     val hideHomeMoods by AppSettings.hideHomeMoods.collectAsStateWithLifecycle()
     val homeLayout by AppSettings.homeLayout.collectAsStateWithLifecycle()
     // Only what Home draws: Top Picks reads the unfiltered feed from the view model.
-    val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents) {
+    val filteredHomeState = remember(homeState, hideHomeVideos, hideRecents) {
         val loaded = homeState as? UiState.Success
         if (loaded != null && (hideHomeVideos || hideRecents)) {
             var shelves = loaded.data
@@ -1183,6 +1183,15 @@ private fun BitChordApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    val visibleHomeState = remember(filteredHomeState, signedIn, account, libraryState, likeStatuses, offlinePlaylists, player.song) {
+        val loaded = filteredHomeState as? UiState.Success
+        if (loaded == null) filteredHomeState else {
+            val libraryLikes = (libraryState as? UiState.Success)?.data?.likedSongs.orEmpty()
+            val deviceLikes = offlinePlaylists.firstOrNull { it.isLiked }?.songs.orEmpty()
+            UiState.Success(com.music.bitchord.ui.withHomeLikes(loaded.data, signedIn, libraryLikes,
+                deviceLikes, likeStatuses, player.song))
+        }
+    }
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {

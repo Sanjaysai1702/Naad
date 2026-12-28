@@ -6,6 +6,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeMixTest {
+    @Test fun likesFollowAccountAndLayoutAcrossReloads() {
+        val a = Song("12345678901", "First", "Artist", null)
+        val b = a.copy(videoId = "22345678902", title = "Second")
+        val quick = HomeShelf("Recents", listOf(item("replay")))
+        fun show(signedIn: Boolean, liked: List<Song>, status: LikeStatus) =
+            withHomeLikes(listOf(quick), signedIn, liked, listOf(b), mapOf(a.videoId to status), null)
+        val first = show(true, listOf(a), LikeStatus.LIKE)
+        assertEquals("First", first.first().items.single().title)
+        assertEquals(first, show(true, listOf(a), LikeStatus.LIKE))
+        assertEquals(listOf(quick), show(true, listOf(a), LikeStatus.INDIFFERENT))
+        assertEquals("Second", show(false, listOf(a), LikeStatus.LIKE).first().items.single().title)
+        assertEquals("Second", show(true, listOf(b), LikeStatus.INDIFFERENT).first().items.single().title)
+        assertEquals(quick, first.last())
+        val layoutRows = first.map { HomeSectionPref(HomeLayout.keyForShelf(it.title), it.title) }
+        val saved = HomeLayout(layoutRows.reversed())
+        val json = kotlinx.serialization.json.Json
+        val restored = json.decodeFromString(HomeLayout.serializer(), json.encodeToString(HomeLayout.serializer(), saved))
+        assertEquals(layoutRows.reversed(), restored.arrange(layoutRows))
+        assertEquals(listOf(layoutRows.last()), HomeLayout(listOf(layoutRows.first().copy(visible = false))).arrange(layoutRows))
+    }
     @Test fun discoveryKeepsUnheardDistinctArtistsStable() {
         val artist = ShelfItem("New artist", "Artist", null, null, "UC123")
         val pool = listOf(artist, artist, artist.copy(browseId = "UC456", title = "Known"),
