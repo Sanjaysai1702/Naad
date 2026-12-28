@@ -110,10 +110,10 @@
     <string name="dolby_atmos_open_failed">לא ניתן לפתוח את הגדרות Dolby Atmos</string>
     <string name="update_available">עדכון זמין: גרסה %1$s</string>
     <string name="software_update">עדכון תוכנה</string>
-    <string name="update_available_body">bitchord %1$s זמין להורדה.</string>
-    <string name="update_downloading_body">מוריד את bitchord %1$s…</string>
-    <string name="update_ready_body">bitchord %1$s מוכן להתקנה.</string>
-    <string name="update_failed_body">לא ניתן היה להוריד את bitchord %1$s.</string>
+    <string name="update_available_body">Naad %1$s זמין להורדה.</string>
+    <string name="update_downloading_body">מוריד את Naad %1$s…</string>
+    <string name="update_ready_body">Naad %1$s מוכן להתקנה.</string>
+    <string name="update_failed_body">לא ניתן היה להוריד את Naad %1$s.</string>
     <string name="download_now">הורדה עכשיו</string>
     <string name="install_now">התקנה עכשיו</string>
     <string name="later">מאוחר יותר</string>
@@ -341,7 +341,7 @@
     <string name="downloads_finished">הורדות · הסתיימו</string>
     <string name="downloading_progress">מוריד · %1$d%%</string>
     <string name="starting">מתחיל</string>
-    <string name="saved_to_bitchord_folder">נשמר ב-Music/BitChord</string>
+    <string name="saved_to_bitchord_folder">נשמר ב-Music</string>
     <string name="nothing_downloading">שום דבר לא יורד</string>
     <string name="nothing_to_explore">אין מה לחקור כרגע</string>
     <string name="no_youtube_music_results">אין תוצאות מ-YouTube Music</string>
@@ -368,7 +368,6 @@
     <string name="integrate_spotify_canvas">הגדר Spotify Canvas</string>
     <string name="lastfm_login">התחברות ל-Last.fm</string>
     <string name="lastfm_login_description">היכנס עם חשבון Last.fm שלך כדי להפעיל scrobbling.</string>
-    <string name="lastfm_waiting_for_approval">אשרו את BitChord בדף של Last.fm ואז חזרו לכאן. השאר יקרה אוטומטית.</string>
     <string name="lastfm_continue_in_browser">המשך ל-Last.fm</string>
     <string name="lastfm_open_again">פתח שוב את Last.fm</string>
     <string name="lastfm_sign_in_expired">תוקף ההתחברות פג. הקישו על המשך ל-Last.fm כדי לנסות שוב.</string>
@@ -811,7 +810,6 @@
     <string name="listen_together_custom_server_dialog_message">המסיבה הזו מתארחת בשרת חיצוני:\n\n%1$s\n\nלהחליף את שרת המסיבות ולהצטרף למסיבה %2$s?</string>
     <string name="listen_together_custom_server_switch_and_join">החלפה והצטרפות</string>
     <string name="listen_together_official_server_dialog_title">לעבור לשרת הרשמי?</string>
-    <string name="listen_together_official_server_dialog_message">המסיבה הזו מתארחת בשרת הרשמי של BitChord.\n\nלחזור לשרת הרשמי ולהצטרף למסיבה %1$s?</string>
     <string name="listen_together_switch_failed_stayed_in_party">לא ניתן להצטרף למסיבה: %1$s. נשארתם במסיבה %2$s.</string>
     <string name="listen_together_switch_failed">לא ניתן להצטרף למסיבה: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1415,7 +1413,7 @@
     <string name="onboarding_sign_in_google">התחברות עם Google</string>
     <string name="onboarding_skip_sign_in">דילוג על ההתחברות</string>
     <string name="onboarding_back">חזרה</string>
-    <string name="wear_os_section">BitChord ל-Wear OS</string>
+    <string name="wear_os_section">Naad ל-Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">השעונים שלך</string>
     <string name="wear_os_value_none">אין שעון</string>
@@ -1425,7 +1423,7 @@
     <string name="wear_os_no_watch">אין שעון מחובר</string>
     <string name="wear_os_no_watch_subtitle">קודם צריך לצמד שעון Wear OS לטלפון הזה באפליקציית הליווי שלו.</string>
     <string name="wear_os_checking">בודק…</string>
-    <string name="wear_os_not_installed">BitChord לא מותקן בשעון הזה</string>
+    <string name="wear_os_not_installed">Naad לא מותקן בשעון הזה</string>
     <string name="wear_os_up_to_date">מעודכן · %1$s</string>
     <string name="wear_os_update_available">יש עדכון זמין</string>
     <string name="wear_os_unknown">מותקן · לא ניתן היה לבדוק את הגרסה</string>
@@ -1442,7 +1440,7 @@
     <string name="wear_os_searching">מחפש את השעון שלך ב-Wi-Fi…</string>
     <string name="wear_os_found">השעון שלך נמצא</string>
     <string name="wear_os_pairing">מצמד…</string>
-    <string name="wear_os_installing">מתקין את BitChord בשעון שלך…</string>
+    <string name="wear_os_installing">מתקין את Naad בשעון שלך…</string>
     <string name="wear_os_installed">ההתקנה הושלמה. אפשר לכבות שוב את ניפוי הבאגים האלחוטי.</string>
     <string name="wear_os_failed">זה לא עבד (%1$s). בדקו את הקוד ונסו שוב.</string>
     <string name="wear_os_unsupported">התקנה בשעון דורשת Android 11 ומעלה בטלפון הזה.</string>

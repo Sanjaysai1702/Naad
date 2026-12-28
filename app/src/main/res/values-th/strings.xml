@@ -107,10 +107,10 @@
     <string name="dolby_atmos_open_failed">เปิดการตั้งค่า Dolby Atmos ไม่ได้</string>
     <string name="update_available">มีอัปเดต: v%1$s</string>
     <string name="software_update">การอัปเดตซอฟต์แวร์</string>
-    <string name="update_available_body">bitchord %1$s พร้อมให้ดาวน์โหลดแล้ว</string>
-    <string name="update_downloading_body">กำลังดาวน์โหลด bitchord %1$s…</string>
-    <string name="update_ready_body">bitchord %1$s พร้อมติดตั้งแล้ว</string>
-    <string name="update_failed_body">ดาวน์โหลด bitchord %1$s ไม่สำเร็จ</string>
+    <string name="update_available_body">Naad %1$s พร้อมให้ดาวน์โหลดแล้ว</string>
+    <string name="update_downloading_body">กำลังดาวน์โหลด Naad %1$s…</string>
+    <string name="update_ready_body">Naad %1$s พร้อมติดตั้งแล้ว</string>
+    <string name="update_failed_body">ดาวน์โหลด Naad %1$s ไม่สำเร็จ</string>
     <string name="download_now">ดาวน์โหลดตอนนี้</string>
     <string name="install_now">ติดตั้งตอนนี้</string>
     <string name="later">ภายหลัง</string>
@@ -361,7 +361,7 @@
     <string name="starting">กำลังเริ่ม</string>
     <string name="start_radio">เริ่มวิทยุ</string>
     <string name="radio_started">เริ่มวิทยุ %1$s แล้ว</string>
-    <string name="saved_to_bitchord_folder">บันทึกลง Music/BitChord แล้ว</string>
+    <string name="saved_to_bitchord_folder">บันทึกลง Music แล้ว</string>
     <string name="nothing_downloading">ไม่มีการดาวน์โหลด</string>
     <string name="nothing_to_explore">ยังไม่มีอะไรให้สำรวจตอนนี้</string>
     <string name="no_youtube_music_results">ไม่มีผลลัพธ์จาก YouTube Music</string>
@@ -415,7 +415,6 @@
     <string name="integrate_spotify_canvas">ตั้งค่า Spotify Canvas</string>
     <string name="lastfm_login">เข้าสู่ระบบ Last.fm</string>
     <string name="lastfm_login_description">ลงชื่อเข้าใช้บัญชี Last.fm ของคุณเพื่อเปิดใช้งานการสโครบเบิล</string>
-    <string name="lastfm_waiting_for_approval">อนุญาต BitChord ในหน้า Last.fm แล้วกลับมาที่นี่ ส่วนที่เหลือจะเสร็จเอง</string>
     <string name="lastfm_continue_in_browser">ไปที่ Last.fm</string>
     <string name="lastfm_open_again">เปิด Last.fm อีกครั้ง</string>
     <string name="lastfm_sign_in_expired">การลงชื่อเข้าใช้นี้หมดอายุแล้ว แตะ ไปที่ Last.fm เพื่อลองอีกครั้ง</string>
@@ -828,7 +827,6 @@
     <string name="listen_together_custom_server_dialog_message">ปาร์ตี้นี้โฮสต์อยู่บนเซิร์ฟเวอร์ภายนอก:\n\n%1$s\n\nต้องการเปลี่ยนเซิร์ฟเวอร์ปาร์ตี้และเข้าร่วมปาร์ตี้ %2$s หรือไม่</string>
     <string name="listen_together_custom_server_switch_and_join">เปลี่ยนและเข้าร่วม</string>
     <string name="listen_together_official_server_dialog_title">เปลี่ยนเป็นเซิร์ฟเวอร์ทางการไหม</string>
-    <string name="listen_together_official_server_dialog_message">ปาร์ตี้นี้โฮสต์อยู่บนเซิร์ฟเวอร์ทางการของ BitChord\n\nต้องการกลับไปใช้เซิร์ฟเวอร์ทางการและเข้าร่วมปาร์ตี้ %1$s หรือไม่</string>
     <string name="listen_together_switch_failed_stayed_in_party">เข้าร่วมปาร์ตี้ไม่ได้: %1$s ยังอยู่ในปาร์ตี้ %2$s</string>
     <string name="listen_together_switch_failed">เข้าร่วมปาร์ตี้ไม่ได้: %1$s</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1389,7 +1387,7 @@
     <string name="onboarding_sign_in_google">ลงชื่อเข้าใช้ด้วย Google</string>
     <string name="onboarding_skip_sign_in">ข้ามการลงชื่อเข้าใช้</string>
     <string name="onboarding_back">กลับ</string>
-    <string name="wear_os_section">BitChord สำหรับ Wear OS</string>
+    <string name="wear_os_section">Naad สำหรับ Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">นาฬิกาของคุณ</string>
     <string name="wear_os_value_none">ไม่มีนาฬิกา</string>
@@ -1399,7 +1397,7 @@
     <string name="wear_os_no_watch">ไม่มีนาฬิกาที่เชื่อมต่อ</string>
     <string name="wear_os_no_watch_subtitle">ให้จับคู่นาฬิกา Wear OS กับโทรศัพท์เครื่องนี้ในแอปคู่หูของนาฬิกาก่อน</string>
     <string name="wear_os_checking">กำลังตรวจสอบ…</string>
-    <string name="wear_os_not_installed">BitChord ยังไม่ได้ติดตั้งบนนาฬิกาเครื่องนี้</string>
+    <string name="wear_os_not_installed">Naad ยังไม่ได้ติดตั้งบนนาฬิกาเครื่องนี้</string>
     <string name="wear_os_up_to_date">เป็นเวอร์ชันล่าสุด · %1$s</string>
     <string name="wear_os_update_available">มีอัปเดต</string>
     <string name="wear_os_unknown">ติดตั้งแล้ว · ตรวจสอบเวอร์ชันไม่ได้</string>
@@ -1416,7 +1414,7 @@
     <string name="wear_os_searching">กำลังค้นหานาฬิกาของคุณบน Wi-Fi…</string>
     <string name="wear_os_found">พบนาฬิกาของคุณแล้ว</string>
     <string name="wear_os_pairing">กำลังจับคู่…</string>
-    <string name="wear_os_installing">กำลังติดตั้ง BitChord บนนาฬิกาของคุณ…</string>
+    <string name="wear_os_installing">กำลังติดตั้ง Naad บนนาฬิกาของคุณ…</string>
     <string name="wear_os_installed">ติดตั้งแล้ว คุณปิดการแก้ไขข้อบกพร่องผ่านเครือข่ายไร้สายได้แล้ว</string>
     <string name="wear_os_failed">ไม่สำเร็จ (%1$s) ตรวจสอบรหัสแล้วลองอีกครั้ง</string>
     <string name="wear_os_unsupported">การติดตั้งบนนาฬิกาต้องใช้ Android 11 ขึ้นไปบนโทรศัพท์เครื่องนี้</string>

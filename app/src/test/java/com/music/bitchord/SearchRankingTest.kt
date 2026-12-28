@@ -14,6 +14,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchRankingTest {
+    @Test fun repeatedVideoIsShownOnceWithoutMergingDistinctRecordings() {
+        val studio = song("a", "Animal")
+        val other = song("b", "Animal")
+        assertEquals(listOf(studio, other), rankSearchRows("animal", listOf(studio, studio, other)))
+    }
+
     @Test
     fun initialsWithDotsOrSpacesFindTheSameArtist() {
         val track = song("one", "Jai Ho", "A.R. Rahman").song

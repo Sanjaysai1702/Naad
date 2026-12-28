@@ -103,10 +103,10 @@
     <string name="dolby_atmos_open_failed">Dolby Atmosの設定を開けませんでした</string>
     <string name="update_available">アップデートが利用可能です：v%1$s</string>
     <string name="software_update">ソフトウェアアップデート</string>
-    <string name="update_available_body">bitchord %1$s がダウンロード可能です。</string>
-    <string name="update_downloading_body">bitchord %1$s をダウンロード中…</string>
-    <string name="update_ready_body">bitchord %1$s のインストール準備ができました。</string>
-    <string name="update_failed_body">bitchord %1$s をダウンロードできませんでした。</string>
+    <string name="update_available_body">Naad %1$s がダウンロード可能です。</string>
+    <string name="update_downloading_body">Naad %1$s をダウンロード中…</string>
+    <string name="update_ready_body">Naad %1$s のインストール準備ができました。</string>
+    <string name="update_failed_body">Naad %1$s をダウンロードできませんでした。</string>
     <string name="download_now">今すぐダウンロード</string>
     <string name="install_now">今すぐインストール</string>
     <string name="later">後で</string>
@@ -335,7 +335,7 @@
     <string name="downloads_finished">ダウンロード · 完了</string>
     <string name="downloading_progress">ダウンロード中 · %1$d%%</string>
     <string name="starting">開始しています</string>
-    <string name="saved_to_bitchord_folder">Music/BitChordに保存済み</string>
+    <string name="saved_to_bitchord_folder">Musicに保存済み</string>
     <string name="nothing_downloading">ダウンロード中の項目はありません</string>
     <string name="nothing_to_explore">現在探索できるものはありません</string>
     <string name="no_youtube_music_results">YouTube Musicからの結果はありません</string>
@@ -389,7 +389,6 @@
     <string name="integrate_spotify_canvas">Spotify Canvasを設定</string>
     <string name="lastfm_login">Last.fmログイン</string>
     <string name="lastfm_login_description">Last.fmアカウントでログインするとスクロブリングが有効になります。</string>
-    <string name="lastfm_waiting_for_approval">Last.fm のページで BitChord を許可してから、ここに戻ってください。あとは自動で完了します。</string>
     <string name="lastfm_continue_in_browser">Last.fm で続ける</string>
     <string name="lastfm_open_again">Last.fm をもう一度開く</string>
     <string name="lastfm_sign_in_expired">このサインインは期限切れです。「Last.fm で続ける」をタップしてやり直してください。</string>
@@ -782,7 +781,6 @@
     <string name="listen_together_custom_server_dialog_message">このパーティーは外部サーバーでホストされています:\n\n%1$s\n\nパーティーサーバーを切り替えて、パーティー %2$s に参加しますか？</string>
     <string name="listen_together_custom_server_switch_and_join">切り替えて参加</string>
     <string name="listen_together_official_server_dialog_title">公式サーバーに切り替えますか？</string>
-    <string name="listen_together_official_server_dialog_message">このパーティーはBitChord公式サーバーでホストされています。\n\n公式サーバーに戻して、パーティー %1$s に参加しますか？</string>
     <string name="listen_together_switch_failed_stayed_in_party">パーティーに参加できませんでした: %1$s。パーティー %2$s に残ります。</string>
     <string name="listen_together_switch_failed">パーティーに参加できませんでした: %1$s。</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1384,7 +1382,7 @@
     <string name="onboarding_sign_in_google">Googleでログイン</string>
     <string name="onboarding_skip_sign_in">ログインをスキップ</string>
     <string name="onboarding_back">戻る</string>
-    <string name="wear_os_section">Wear OS 向け BitChord</string>
+    <string name="wear_os_section">Wear OS 向け Naad</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">お使いのウォッチ</string>
     <string name="wear_os_value_none">ウォッチなし</string>
@@ -1394,7 +1392,7 @@
     <string name="wear_os_no_watch">接続されたウォッチがありません</string>
     <string name="wear_os_no_watch_subtitle">まず、ウォッチのコンパニオンアプリで Wear OS ウォッチをこのスマートフォンとペア設定してください。</string>
     <string name="wear_os_checking">確認中…</string>
-    <string name="wear_os_not_installed">このウォッチには BitChord がインストールされていません</string>
+    <string name="wear_os_not_installed">このウォッチには Naad がインストールされていません</string>
     <string name="wear_os_up_to_date">最新 · %1$s</string>
     <string name="wear_os_update_available">アップデートあり</string>
     <string name="wear_os_unknown">インストール済み · バージョンを確認できませんでした</string>
@@ -1411,7 +1409,7 @@
     <string name="wear_os_searching">Wi-Fi でウォッチを検索中…</string>
     <string name="wear_os_found">ウォッチが見つかりました</string>
     <string name="wear_os_pairing">ペア設定中…</string>
-    <string name="wear_os_installing">ウォッチに BitChord をインストール中…</string>
+    <string name="wear_os_installing">ウォッチに Naad をインストール中…</string>
     <string name="wear_os_installed">インストールしました。ワイヤレスデバッグはオフに戻して構いません。</string>
     <string name="wear_os_failed">うまくいきませんでした（%1$s）。コードを確認してもう一度お試しください。</string>
     <string name="wear_os_unsupported">ウォッチへのインストールには、このスマートフォンが Android 11 以降である必要があります。</string>

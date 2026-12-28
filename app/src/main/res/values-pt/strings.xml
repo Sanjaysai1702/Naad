@@ -110,10 +110,10 @@
     <string name="dolby_atmos_open_failed">Não foi possível abrir as configurações do Dolby Atmos</string>
     <string name="update_available">Atualização disponível: v%1$s</string>
     <string name="software_update">Atualização de software</string>
-    <string name="update_available_body">O bitchord %1$s está disponível para download.</string>
-    <string name="update_downloading_body">Baixando bitchord %1$s…</string>
-    <string name="update_ready_body">bitchord %1$s está pronto para instalar.</string>
-    <string name="update_failed_body">Não foi possível baixar o bitchord %1$s.</string>
+    <string name="update_available_body">O Naad %1$s está disponível para download.</string>
+    <string name="update_downloading_body">Baixando Naad %1$s…</string>
+    <string name="update_ready_body">Naad %1$s está pronto para instalar.</string>
+    <string name="update_failed_body">Não foi possível baixar o Naad %1$s.</string>
     <string name="download_now">Baixar agora</string>
     <string name="install_now">Instalar agora</string>
     <string name="later">Mais tarde</string>
@@ -342,7 +342,7 @@
     <string name="downloads_finished">Downloads · concluídos</string>
     <string name="downloading_progress">Baixando · %1$d%%</string>
     <string name="starting">Iniciando</string>
-    <string name="saved_to_bitchord_folder">Salvo em Música/BitChord</string>
+    <string name="saved_to_bitchord_folder">Salvo em Música</string>
     <string name="nothing_downloading">Nenhum download em andamento</string>
     <string name="nothing_to_explore">Nada para explorar agora</string>
     <string name="no_youtube_music_results">Sem resultados do YouTube Music</string>
@@ -369,7 +369,6 @@
     <string name="integrate_spotify_canvas">Configurar o Spotify Canvas</string>
     <string name="lastfm_login">Login no Last.fm</string>
     <string name="lastfm_login_description">Faça login com sua conta do Last.fm para ativar o scrobbling.</string>
-    <string name="lastfm_waiting_for_approval">Autorize o BitChord na página do Last.fm e volte aqui. O resto acontece sozinho.</string>
     <string name="lastfm_continue_in_browser">Continuar no Last.fm</string>
     <string name="lastfm_open_again">Abrir o Last.fm novamente</string>
     <string name="lastfm_sign_in_expired">Este login expirou. Toque em Continuar no Last.fm para tentar de novo.</string>
@@ -807,7 +806,6 @@
     <string name="listen_together_custom_server_dialog_message">Esta festa está hospedada em um servidor externo:\n\n%1$s\n\nQuer trocar seu servidor de festas e entrar na festa %2$s?</string>
     <string name="listen_together_custom_server_switch_and_join">Trocar e entrar</string>
     <string name="listen_together_official_server_dialog_title">Mudar para o servidor oficial?</string>
-    <string name="listen_together_official_server_dialog_message">Esta festa está hospedada no servidor oficial do BitChord.\n\nQuer voltar ao servidor oficial e entrar na festa %1$s?</string>
     <string name="listen_together_switch_failed_stayed_in_party">Não foi possível entrar na festa: %1$s. Você continua na festa %2$s.</string>
     <string name="listen_together_switch_failed">Não foi possível entrar na festa: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1411,7 +1409,7 @@
     <string name="onboarding_sign_in_google">Entrar com o Google</string>
     <string name="onboarding_skip_sign_in">Pular login</string>
     <string name="onboarding_back">Voltar</string>
-    <string name="wear_os_section">BitChord para Wear OS</string>
+    <string name="wear_os_section">Naad para Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Seus relógios</string>
     <string name="wear_os_value_none">Nenhum relógio</string>
@@ -1421,7 +1419,7 @@
     <string name="wear_os_no_watch">Nenhum relógio conectado</string>
     <string name="wear_os_no_watch_subtitle">Primeiro, pareie um relógio Wear OS com este telefone no app complementar dele.</string>
     <string name="wear_os_checking">Verificando…</string>
-    <string name="wear_os_not_installed">O BitChord não está neste relógio</string>
+    <string name="wear_os_not_installed">O Naad não está neste relógio</string>
     <string name="wear_os_up_to_date">Atualizado · %1$s</string>
     <string name="wear_os_update_available">Atualização disponível</string>
     <string name="wear_os_unknown">Instalado · não foi possível verificar a versão</string>
@@ -1438,7 +1436,7 @@
     <string name="wear_os_searching">Procurando seu relógio no Wi-Fi…</string>
     <string name="wear_os_found">Relógio encontrado</string>
     <string name="wear_os_pairing">Pareando…</string>
-    <string name="wear_os_installing">Instalando o BitChord no seu relógio…</string>
+    <string name="wear_os_installing">Instalando o Naad no seu relógio…</string>
     <string name="wear_os_installed">Instalado. Você pode desativar a depuração sem fio novamente.</string>
     <string name="wear_os_failed">Não deu certo (%1$s). Verifique o código e tente de novo.</string>
     <string name="wear_os_unsupported">Instalar em um relógio exige Android 11 ou superior neste telefone.</string>

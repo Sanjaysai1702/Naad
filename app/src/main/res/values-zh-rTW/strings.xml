@@ -103,10 +103,10 @@
     <string name="dolby_atmos_open_failed">無法開啟杜比全景聲設定</string>
     <string name="update_available">有可用更新：v%1$s</string>
     <string name="software_update">軟體更新</string>
-    <string name="update_available_body">bitchord %1$s 現已可供下載。</string>
-    <string name="update_downloading_body">正在下載 bitchord %1$s…</string>
-    <string name="update_ready_body">bitchord %1$s 已準備好安裝。</string>
-    <string name="update_failed_body">無法下載 bitchord %1$s。</string>
+    <string name="update_available_body">Naad %1$s 現已可供下載。</string>
+    <string name="update_downloading_body">正在下載 Naad %1$s…</string>
+    <string name="update_ready_body">Naad %1$s 已準備好安裝。</string>
+    <string name="update_failed_body">無法下載 Naad %1$s。</string>
     <string name="download_now">立即下載</string>
     <string name="install_now">立即安裝</string>
     <string name="later">以後再說</string>
@@ -335,7 +335,7 @@
     <string name="downloads_finished">下載 · 已完成</string>
     <string name="downloading_progress">正在下載 · %1$d%%</string>
     <string name="starting">正在開始</string>
-    <string name="saved_to_bitchord_folder">已儲存到 Music/BitChord</string>
+    <string name="saved_to_bitchord_folder">已儲存到 Music</string>
     <string name="nothing_downloading">當前沒有下載任務</string>
     <string name="nothing_to_explore">目前沒有可探索的內容</string>
     <string name="no_youtube_music_results">YouTube Music 沒有搜尋結果</string>
@@ -389,7 +389,6 @@
     <string name="integrate_spotify_canvas">設定 Spotify Canvas</string>
     <string name="lastfm_login">Last.fm 登入</string>
     <string name="lastfm_login_description">使用你的 Last.fm 賬號登入以啟用 Scrobbling。</string>
-    <string name="lastfm_waiting_for_approval">請在 Last.fm 頁面上授權 BitChord，然後返回此處。其餘步驟會自動完成。</string>
     <string name="lastfm_continue_in_browser">前往 Last.fm</string>
     <string name="lastfm_open_again">重新開啟 Last.fm</string>
     <string name="lastfm_sign_in_expired">此次登入已過期。請輕觸「前往 Last.fm」重試。</string>
@@ -782,7 +781,6 @@
     <string name="listen_together_custom_server_dialog_message">此派對託管在外部伺服器上：\n\n%1$s\n\n要切換派對伺服器並加入派對 %2$s 嗎？</string>
     <string name="listen_together_custom_server_switch_and_join">切換並加入</string>
     <string name="listen_together_official_server_dialog_title">切換到官方伺服器？</string>
-    <string name="listen_together_official_server_dialog_message">此派對託管在 BitChord 官方伺服器上。\n\n要切換回官方伺服器並加入派對 %1$s 嗎？</string>
     <string name="listen_together_switch_failed_stayed_in_party">無法加入派對：%1$s。仍留在派對 %2$s 中。</string>
     <string name="listen_together_switch_failed">無法加入派對：%1$s。</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1376,7 +1374,7 @@
     <string name="onboarding_sign_in_google">使用 Google 登入</string>
     <string name="onboarding_skip_sign_in">略過登入</string>
     <string name="onboarding_back">返回</string>
-    <string name="wear_os_section">適用於 Wear OS 的 BitChord</string>
+    <string name="wear_os_section">適用於 Wear OS 的 Naad</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">你的手錶</string>
     <string name="wear_os_value_none">沒有手錶</string>
@@ -1386,7 +1384,7 @@
     <string name="wear_os_no_watch">未連線任何手錶</string>
     <string name="wear_os_no_watch_subtitle">請先在 Wear OS 手錶的配套應用程式中將其與這支手機配對。</string>
     <string name="wear_os_checking">正在檢查…</string>
-    <string name="wear_os_not_installed">這支手錶上沒有 BitChord</string>
+    <string name="wear_os_not_installed">這支手錶上沒有 Naad</string>
     <string name="wear_os_up_to_date">已是最新 · %1$s</string>
     <string name="wear_os_update_available">有可用更新</string>
     <string name="wear_os_unknown">已安裝 · 無法檢查版本</string>
@@ -1403,7 +1401,7 @@
     <string name="wear_os_searching">正在 Wi-Fi 上尋找你的手錶…</string>
     <string name="wear_os_found">已找到你的手錶</string>
     <string name="wear_os_pairing">正在配對…</string>
-    <string name="wear_os_installing">正在將 BitChord 安裝到你的手錶…</string>
+    <string name="wear_os_installing">正在將 Naad 安裝到你的手錶…</string>
     <string name="wear_os_installed">已安裝。你可以再次關閉無線偵錯。</string>
     <string name="wear_os_failed">未成功（%1$s）。請檢查代碼後重試。</string>
     <string name="wear_os_unsupported">安裝到手錶需要這支手機執行 Android 11 或更新版本。</string>

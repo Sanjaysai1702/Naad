@@ -217,10 +217,11 @@ internal fun rankSearchRows(
     }.sortedWith(compareByDescending<RankedRow> { it.match }.thenBy { it.completion }.thenByDescending { it.plays })
         .map { it.row }
 
-    if (ranked.none { it is SearchResult.TopTrack }) return ranked
-    val entityFirst = ranked.firstOrNull()?.let { it is SearchResult.Browse && terms.match(it) == Match.ENTITY } == true
-    val top = if (showTopCard && !entityFirst) ranked.firstOrNull { it.track != null } else null
-    return ranked.map { row ->
+    val unique = ranked.distinctBy { it.track?.videoId?.takeIf { id -> id.isNotBlank() } ?: it }
+    if (unique.none { it is SearchResult.TopTrack }) return unique
+    val entityFirst = unique.firstOrNull()?.let { it is SearchResult.Browse && terms.match(it) == Match.ENTITY } == true
+    val top = if (showTopCard && !entityFirst) unique.firstOrNull { it.track != null } else null
+    return unique.map { row ->
         when {
             row === top && row is SearchResult.Track -> SearchResult.TopTrack(row.song)
             row !== top && row is SearchResult.TopTrack -> SearchResult.Track(row.song)

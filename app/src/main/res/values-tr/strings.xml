@@ -113,10 +113,10 @@
     <string name="dolby_atmos_open_failed">Dolby Atmos ayarları açılamadı</string>
     <string name="update_available">Güncelleme mevcut: v%1$s</string>
     <string name="software_update">Yazılım Güncellemesi</string>
-    <string name="update_available_body">bitchord %1$s indirilmeye hazır.</string>
-    <string name="update_downloading_body">bitchord %1$s indiriliyor…</string>
-    <string name="update_ready_body">bitchord %1$s yüklenmeye hazır.</string>
-    <string name="update_failed_body">bitchord %1$s indirilemedi.</string>
+    <string name="update_available_body">Naad %1$s indirilmeye hazır.</string>
+    <string name="update_downloading_body">Naad %1$s indiriliyor…</string>
+    <string name="update_ready_body">Naad %1$s yüklenmeye hazır.</string>
+    <string name="update_failed_body">Naad %1$s indirilemedi.</string>
     <string name="download_now">Şimdi İndir</string>
     <string name="install_now">Şimdi Yükle</string>
     <string name="later">Daha sonra</string>
@@ -367,7 +367,7 @@
     <string name="starting">Başlatılıyor</string>
     <string name="start_radio">Radyoyu başlat</string>
     <string name="radio_started">%1$s radyosu başlatıldı</string>
-    <string name="saved_to_bitchord_folder">Müzik/BitChord klasörüne kaydedildi</string>
+    <string name="saved_to_bitchord_folder">Müzik klasörüne kaydedildi</string>
     <string name="nothing_downloading">İndirilen bir şey yok</string>
     <string name="nothing_to_explore">Şu anda keşfedilecek bir şey yok</string>
     <string name="no_youtube_music_results">YouTube Music\'ten sonuç yok</string>
@@ -430,7 +430,6 @@
     <string name="integrate_spotify_canvas">Spotify Canvas\'ı kur</string>
     <string name="lastfm_login">Last.fm girişi</string>
     <string name="lastfm_login_description">Scrobbling\'i etkinleştirmek için Last.fm hesabınızla giriş yapın.</string>
-    <string name="lastfm_waiting_for_approval">Last.fm sayfasında BitChord\'a izin verin, ardından buraya dönün. Gerisi kendiliğinden tamamlanır.</string>
     <string name="lastfm_continue_in_browser">Last.fm\'e devam et</string>
     <string name="lastfm_open_again">Last.fm\'i yeniden aç</string>
     <string name="lastfm_sign_in_expired">Bu oturum açma işleminin süresi doldu. Yeniden denemek için Last.fm\'e devam et\'e dokunun.</string>
@@ -849,7 +848,6 @@
     <string name="listen_together_custom_server_dialog_message">Bu parti harici bir sunucuda barındırılıyor:\n\n%1$s\n\nParti sunucunu değiştirip %2$s partisine katılmak istiyor musun?</string>
     <string name="listen_together_custom_server_switch_and_join">Değiştir ve katıl</string>
     <string name="listen_together_official_server_dialog_title">Resmi sunucuya geçilsin mi?</string>
-    <string name="listen_together_official_server_dialog_message">Bu parti resmi BitChord sunucusunda barındırılıyor.\n\nResmi sunucuya geri dönüp %1$s partisine katılmak istiyor musun?</string>
     <string name="listen_together_switch_failed_stayed_in_party">Partiye katılınamadı: %1$s. %2$s partisinde kalmaya devam ediyorsun.</string>
     <string name="listen_together_switch_failed">Partiye katılınamadı: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1372,7 +1370,7 @@
     <string name="onboarding_sign_in_google">Google ile giriş yap</string>
     <string name="onboarding_skip_sign_in">Girişi atla</string>
     <string name="onboarding_back">Geri</string>
-    <string name="wear_os_section">Wear OS için BitChord</string>
+    <string name="wear_os_section">Wear OS için Naad</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Saatleriniz</string>
     <string name="wear_os_value_none">Saat yok</string>
@@ -1382,7 +1380,7 @@
     <string name="wear_os_no_watch">Bağlı saat yok</string>
     <string name="wear_os_no_watch_subtitle">Önce bir Wear OS saati, eşlik eden uygulamasından bu telefonla eşleştirin.</string>
     <string name="wear_os_checking">Denetleniyor…</string>
-    <string name="wear_os_not_installed">BitChord bu saatte yüklü değil</string>
+    <string name="wear_os_not_installed">Naad bu saatte yüklü değil</string>
     <string name="wear_os_up_to_date">Güncel · %1$s</string>
     <string name="wear_os_update_available">Güncelleme var</string>
     <string name="wear_os_unknown">Yüklü · sürüm denetlenemedi</string>
@@ -1399,7 +1397,7 @@
     <string name="wear_os_searching">Saatiniz Wi-Fi üzerinde aranıyor…</string>
     <string name="wear_os_found">Saatiniz bulundu</string>
     <string name="wear_os_pairing">Eşleniyor…</string>
-    <string name="wear_os_installing">BitChord saatinize yükleniyor…</string>
+    <string name="wear_os_installing">Naad saatinize yükleniyor…</string>
     <string name="wear_os_installed">Yüklendi. Kablosuz hata ayıklamayı tekrar kapatabilirsiniz.</string>
     <string name="wear_os_failed">Olmadı (%1$s). Kodu denetleyip tekrar deneyin.</string>
     <string name="wear_os_unsupported">Bir saate yüklemek için bu telefonda Android 11 veya üzeri gerekir.</string>

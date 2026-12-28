@@ -534,7 +534,7 @@
     <string name="start_radio">라디오 시작</string>
     <string name="shared_link">공유 링크</string>
     <string name="radio_started">%1$s 라디오 시작함</string>
-    <string name="saved_to_bitchord_folder">Music/BitChord에 저장 완료</string>
+    <string name="saved_to_bitchord_folder">Music에 저장 완료</string>
     <string name="nothing_downloading">다운로드 중인 항목 없음</string>
     <string name="nothing_to_explore">지금은 탐색할 항목 없음</string>
     <string name="no_youtube_music_results">YouTube Music 내 결과 없음</string>
@@ -613,7 +613,6 @@
     <string name="integrate_spotify_canvas">Spotify Canvas 설정</string>
     <string name="lastfm_login">Last.fm 로그인</string>
     <string name="lastfm_login_description">스크로블을 켜려면 Last.fm 계정으로 로그인하세요.</string>
-    <string name="lastfm_waiting_for_approval">Last.fm 페이지에서 BitChord를 허용한 뒤 여기로 돌아오세요. 나머지는 자동으로 완료됩니다.</string>
     <string name="lastfm_continue_in_browser">Last.fm에서 계속</string>
     <string name="lastfm_open_again">Last.fm 다시 열기</string>
     <string name="lastfm_sign_in_expired">로그인이 만료되었습니다. Last.fm에서 계속을 눌러 다시 시도하세요.</string>
@@ -1042,7 +1041,6 @@
     <string name="listen_together_custom_server_dialog_message">이 파티는 외부 서버에서 호스팅합니다.\n\n%1$s\n\n파티 서버를 전환하고 %2$s 파티에 참여하시겠습니까?</string>
     <string name="listen_together_custom_server_switch_and_join">전환 및 참여</string>
     <string name="listen_together_official_server_dialog_title">공식 서버로 전환하시겠습니까?</string>
-    <string name="listen_together_official_server_dialog_message">이 파티는 공식 BitChord 서버에서 호스팅합니다.\n\n공식 서버로 되돌아가고 %1$s 파티에 참여하시겠습니까?</string>
     <string name="listen_together_switch_failed_stayed_in_party">파티 참여 불가: %1$s. 파티 %2$s에 남습니다.</string>
     <string name="listen_together_switch_failed">파티 참여 불가: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1249,7 +1247,7 @@
     <string name="onboarding_skip_sign_in">로그인 건너뛰기</string>
     <string name="onboarding_back">뒤로</string>
     <!-- Settings: BitChord for Wear OS -->
-    <string name="wear_os_section">Wear OS용 BitChord</string>
+    <string name="wear_os_section">Wear OS용 Naad</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">내 워치</string>
     <string name="wear_os_value_none">워치 없음</string>
@@ -1259,7 +1257,7 @@
     <string name="wear_os_no_watch">연결된 워치 없음</string>
     <string name="wear_os_no_watch_subtitle">먼저 컴패니언 앱에서 이 휴대전화와 Wear OS 워치를 페어링하세요.</string>
     <string name="wear_os_checking">확인 중…</string>
-    <string name="wear_os_not_installed">BitChord가 이 시계에 없습니다</string>
+    <string name="wear_os_not_installed">Naad가 이 시계에 없습니다</string>
     <string name="wear_os_up_to_date">최신 버전 · %1$s</string>
     <string name="wear_os_update_available">업데이트 가능</string>
     <string name="wear_os_unknown">설치됨 · 버전 확인 불가</string>
@@ -1276,7 +1274,7 @@
     <string name="wear_os_searching">Wi-Fi에서 워치 찾는 중…</string>
     <string name="wear_os_found">워치 찾음</string>
     <string name="wear_os_pairing">페어링…</string>
-    <string name="wear_os_installing">워치에서 BitChord 설치 중…</string>
+    <string name="wear_os_installing">워치에서 Naad 설치 중…</string>
     <string name="wear_os_installed">설치됨. 무선 디버깅을 다시 끄셔도 됩니다.</string>
     <string name="wear_os_failed">실패 (%1$s). 코드를 확인하고 다시 시도하세요.</string>
     <string name="wear_os_unsupported">워치에 설치하려면 휴대전화의 Android 버전이 11 이상이어야 합니다.</string>

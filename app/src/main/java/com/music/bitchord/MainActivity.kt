@@ -3293,7 +3293,6 @@ private fun BitChordApp(
                                     onOpenListenBrainzLogin = { showListenBrainzLogin = true },
                                     onOpenLastfmLogin = { showLastfmLogin = true },
                                     onOpenResonanceLogin = { showResonanceLogin = true },
-                                    onOpenDiscord = { navigator.push(AppRoute.Discord) },
                                     onOpenSpotify = { navigator.push(AppRoute.Spotify) },
                                     contentPadding = listPadding,
                                 )

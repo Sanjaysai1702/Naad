@@ -233,7 +233,7 @@
     <string name="app_language_description">Choose the language used by Naad.</string>
     <!-- Hidden tester-code field: tap the App language title 10 times. Not translated: testers only. -->
     <string name="tester_code_title" translatable="false">Tester code</string>
-    <string name="tester_code_message" translatable="false">For BitChord testers. Lets addon verification work on this phone with an unlocked bootloader.</string>
+    <string name="tester_code_message" translatable="false">For Naad testers. Lets addon verification work on this phone with an unlocked bootloader.</string>
     <string name="tester_code_message_saved" translatable="false">A tester code is saved on this phone. Enter a new one to replace it, or remove it.</string>
     <string name="tester_code_placeholder" translatable="false">XXXXX-XXXXX-XXXXX-XXXXX-XXXXX</string>
     <string name="tester_code_saved" translatable="false">Tester code saved</string>
@@ -590,7 +590,7 @@
     <string name="shared_link">Shared link</string>
     <string name="opened_file">Opened file</string>
     <string name="radio_started">%1$s radio started</string>
-    <string name="saved_to_bitchord_folder">Saved to Music/BitChord</string>
+    <string name="saved_to_bitchord_folder">Saved to Music</string>
     <string name="nothing_downloading">Nothing downloading</string>
     <string name="nothing_to_explore">Nothing to explore right now</string>
     <string name="no_youtube_music_results">No results from YouTube Music</string>
@@ -673,7 +673,6 @@
     <string name="integrate_spotify_canvas">Set up Spotify Canvas</string>
     <string name="lastfm_login">Last.fm login</string>
     <string name="lastfm_login_description">Sign in with your Last.fm account to enable scrobbling.</string>
-    <string name="lastfm_waiting_for_approval">Allow BitChord on the Last.fm page, then come back here. This finishes on its own.</string>
     <string name="lastfm_continue_in_browser">Continue to Last.fm</string>
     <string name="lastfm_open_again">Open Last.fm again</string>
     <string name="lastfm_sign_in_expired">That sign-in expired. Tap Continue to Last.fm to try again.</string>
@@ -1114,7 +1113,6 @@
     <string name="listen_together_custom_server_dialog_message">This party is hosted on an external server:\n\n%1$s\n\nDo you want to switch your party server and join party %2$s?</string>
     <string name="listen_together_custom_server_switch_and_join">Switch &amp; Join</string>
     <string name="listen_together_official_server_dialog_title">Switch to official server?</string>
-    <string name="listen_together_official_server_dialog_message">This party is hosted on the official BitChord server.\n\nDo you want to switch back to the official server and join party %1$s?</string>
     <string name="listen_together_switch_failed_stayed_in_party">Couldn’t join party: %1$s. Remaining in party %2$s.</string>
     <string name="listen_together_switch_failed">Couldn’t join party: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1376,7 +1374,7 @@
     <string name="song_info_error">Some information could not be loaded.</string>
     <string name="song_info_retry">Retry</string>
     <!-- Settings: BitChord for Wear OS -->
-    <string name="wear_os_section">BitChord for Wear OS</string>
+    <string name="wear_os_section">Naad for Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Your watches</string>
     <string name="wear_os_value_none">No watch</string>
@@ -1386,7 +1384,7 @@
     <string name="wear_os_no_watch">No watch connected</string>
     <string name="wear_os_no_watch_subtitle">Pair a Wear OS watch with this phone in its companion app first.</string>
     <string name="wear_os_checking">Checking…</string>
-    <string name="wear_os_not_installed">BitChord isn’t on this watch</string>
+    <string name="wear_os_not_installed">Naad isn’t on this watch</string>
     <string name="wear_os_up_to_date">Up to date · %1$s</string>
     <string name="wear_os_update_available">Update available</string>
     <string name="wear_os_unknown">Installed · couldn’t check the version</string>
@@ -1403,7 +1401,7 @@
     <string name="wear_os_searching">Looking for your watch on Wi-Fi…</string>
     <string name="wear_os_found">Found your watch</string>
     <string name="wear_os_pairing">Pairing…</string>
-    <string name="wear_os_installing">Installing BitChord on your watch…</string>
+    <string name="wear_os_installing">Installing Naad on your watch…</string>
     <string name="wear_os_installed">Installed. You can turn Wireless debugging off again.</string>
     <string name="wear_os_failed">That didn’t work (%1$s). Check the code and try again.</string>
     <string name="wear_os_unsupported">Installing on a watch needs Android 11 or later on this phone.</string>
@@ -1622,4 +1620,7 @@
     <string name="connect_addon_already">%1$s is already here</string>
     <string name="connect_addon_failed">Couldn\'t add %1$s</string>
     <string name="connect_footer">Works on the same Wi-Fi or Ethernet network, on this phone\'s hotspot, and over USB tethering. A paired PC reconnects by itself, even after a restart or an IP address change.</string>
+    <string name="naad_system_default">System Default</string>
+    <string name="lastfm_waiting_for_approval">Review the app and permissions on Last.fm before approving access.</string>
+    <string name="listen_together_official_server_dialog_message">Joining party %1$s connects to an external party server. Continue?</string>
 </resources>

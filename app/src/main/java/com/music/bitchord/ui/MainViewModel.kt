@@ -1662,7 +1662,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var homeStale = false
 
     /** Call when the home tab becomes visible. */
+    private var homeCheckMs = android.os.SystemClock.elapsedRealtime()
+
     fun onHomeShown() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - homeCheckMs >= 60 * 60_000L && _home.value is UiState.Success &&
+            _selectedHomeChip.value == null && !_homeLoadingMore.value && _homePendingShelves.value == 0 &&
+            Feed.HOME !in _refreshing.value) {
+            homeCheckMs = now
+            refresh(Feed.HOME)
+            return
+        }
         if (!homeStale) return
         homeStale = false
         // A first load already in flight will pick the new play up by itself.
@@ -1869,6 +1879,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadHome() {
+        homeCheckMs = android.os.SystemClock.elapsedRealtime()
         val identity = listenerKey()
         val generation = homeLoadGeneration.incrementAndGet()
         _home.value = UiState.Loading
@@ -2046,6 +2057,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun homeShelfRequestSettled(identity: String?, generation: Long) {
         if (!isCurrentHomeLoad(identity, generation)) return
         _homePendingShelves.value = (_homePendingShelves.value - 1).coerceAtLeast(0)
+        if (_homePendingShelves.value == 0) addLocalMixes(identity, generation)
+    }
+
+    private fun addLocalMixes(identity: String?, generation: Long) {
+        val source = (_home.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            val chart = runCatching { ListeningStats.summary(ReplayPeriod.ALL_TIME) }.getOrNull()
+                ?: return@launch
+            if (chart.songs.isEmpty() || !isCurrentHomeLoad(identity, generation)) return@launch
+            val mixes = withContext(Dispatchers.Default) {
+                val heard = chart.songs.mapTo(hashSetOf()) { it.song.videoId }
+                val artists = chart.artists.take(12).map { it.title.trim().lowercase(Locale.ROOT) }
+                    .filter { it.length >= 3 }
+                val candidates = source.flatMap { it.items }
+                    .filter { !it.videoId.isNullOrBlank() && !it.isVideo }.distinctBy { it.videoId }
+                val related = candidates.filter { item ->
+                    artists.any { artist -> item.subtitle.contains(artist, ignoreCase = true) }
+                }
+                val day = java.time.LocalDate.now().toEpochDay()
+                val weekly = related.filter { it.videoId !in heard }
+                    .shuffled(kotlin.random.Random(Math.floorDiv(day + 3L, 7L))).take(12)
+                val daily = (related + candidates.filter { it.videoId in heard }).distinctBy { it.videoId }
+                    .filterNot { it in weekly }.shuffled(kotlin.random.Random(day)).take(12)
+                listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly))
+                    .filter { mix -> mix.items.size >= 3 && source.none { it.title.equals(mix.title, true) } }
+            }
+            if (mixes.isNotEmpty() && isCurrentHomeLoad(identity, generation) &&
+                (_home.value as? UiState.Success)?.data === source) {
+                publishHomeShelves(mixes, prepend = true)
+            }
+        }
     }
 
     private fun isCurrentHomeLoad(identity: String?, generation: Long) =
@@ -2070,6 +2112,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Refreshes the core feed without blanking the current Play page first. */
     private suspend fun refreshHome(identity: String?) = coroutineScope {
+        val generation = homeLoadGeneration.get()
+        homeCheckMs = android.os.SystemClock.elapsedRealtime()
         val recent = if (_signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
         // Top Picks keeps to its hour; a pull refreshes the feed, not the
         // picks, unless the hour has already turned over.
@@ -2084,8 +2128,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
         }
         recent?.await()?.onSuccess { shelf ->
-            if (identity == listenerKey()) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+            if (isCurrentHomeLoad(identity, generation)) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
         }
+        if (isCurrentHomeLoad(identity, generation)) addLocalMixes(identity, generation)
     }
 
     /**

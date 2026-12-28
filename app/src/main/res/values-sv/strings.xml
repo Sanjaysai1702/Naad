@@ -146,10 +146,10 @@
     <string name="dolby_atmos_open_failed">Kunde inte öppna Dolby Atmos-inställningar</string>
     <string name="update_available">Uppdatering tillgänglig: v%1$s</string>
     <string name="software_update">Programuppdatering</string>
-    <string name="update_available_body">bitchord %1$s finns att ladda ner.</string>
-    <string name="update_downloading_body">Laddar ner bitchord %1$s…</string>
-    <string name="update_ready_body">bitchord %1$s är redo att installeras.</string>
-    <string name="update_failed_body">Kunde inte ladda ner bitchord %1$s.</string>
+    <string name="update_available_body">Naad %1$s finns att ladda ner.</string>
+    <string name="update_downloading_body">Laddar ner Naad %1$s…</string>
+    <string name="update_ready_body">Naad %1$s är redo att installeras.</string>
+    <string name="update_failed_body">Kunde inte ladda ner Naad %1$s.</string>
     <string name="download_now">Ladda ner nu</string>
     <string name="install_now">Installera nu</string>
     <string name="later">Senare</string>
@@ -528,7 +528,7 @@
     <string name="shared_link">Delad länk</string>
     <string name="opened_file">Öppnad fil</string>
     <string name="radio_started">%1$s-radio startad</string>
-    <string name="saved_to_bitchord_folder">Sparad till Musik/BitChord</string>
+    <string name="saved_to_bitchord_folder">Sparad till Musik</string>
     <string name="nothing_downloading">Inget laddas ner</string>
     <string name="nothing_to_explore">Inget att utforska just nu</string>
     <string name="no_youtube_music_results">Inga resultat från YouTube Music</string>
@@ -1002,7 +1002,6 @@
     <string name="listen_together_custom_server_dialog_message">Den här festen hostas på en extern server:\n\n%1$s\n\nVill du byta festserver och gå med i fest %2$s?</string>
     <string name="listen_together_custom_server_switch_and_join">Byt &amp; Gå med</string>
     <string name="listen_together_official_server_dialog_title">Byt till officiell server?</string>
-    <string name="listen_together_official_server_dialog_message">Den här festen hostas på den officiella BitChord-servern.\n\nVill du byta tillbaka till den officiella servern och gå med i fest %1$s?</string>
     <string name="listen_together_switch_failed_stayed_in_party">Kunde inte gå med i fest: %1$s. Kvar i fest %2$s.</string>
     <string name="listen_together_switch_failed">Kunde inte gå med i fest: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1254,7 +1253,7 @@
     <string name="song_info_error">En del information kunde inte laddas.</string>
     <string name="song_info_retry">Försök igen</string>
     <!-- Settings: BitChord for Wear OS -->
-    <string name="wear_os_section">BitChord för Wear OS</string>
+    <string name="wear_os_section">Naad för Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Dina klockor</string>
     <string name="wear_os_value_none">Ingen klocka</string>
@@ -1264,7 +1263,7 @@
     <string name="wear_os_no_watch">Ingen klocka ansluten</string>
     <string name="wear_os_no_watch_subtitle">Parkoppla en Wear OS-klocka med den här telefonen i dess följeslagarapp först.</string>
     <string name="wear_os_checking">Kontrollerar…</string>
-    <string name="wear_os_not_installed">BitChord finns inte på den här klockan</string>
+    <string name="wear_os_not_installed">Naad finns inte på den här klockan</string>
     <string name="wear_os_up_to_date">Uppdaterad · %1$s</string>
     <string name="wear_os_update_available">Uppdatering tillgänglig</string>
     <string name="wear_os_unknown">Installerad · kunde inte kontrollera versionen</string>
@@ -1281,7 +1280,7 @@
     <string name="wear_os_searching">Letar efter din klocka på Wi-Fi…</string>
     <string name="wear_os_found">Hittade din klocka</string>
     <string name="wear_os_pairing">Parkopplar…</string>
-    <string name="wear_os_installing">Installerar BitChord på din klocka…</string>
+    <string name="wear_os_installing">Installerar Naad på din klocka…</string>
     <string name="wear_os_installed">Installerad. Du kan stänga av Trådlös felsökning igen.</string>
     <string name="wear_os_failed">Det fungerade inte (%1$s). Kontrollera koden och försök igen.</string>
     <string name="wear_os_unsupported">Installation på en klocka kräver Android 11 eller senare på den här telefonen.</string>
@@ -1343,7 +1342,6 @@
         <item quantity="one">Tog bort %1$d låt</item>
         <item quantity="other">Tog bort %1$d låtar</item>
     </plurals>
-    <string name="lastfm_waiting_for_approval">Tillåt BitChord på Last.fm-sidan och kom sedan tillbaka hit. Det här slutförs av sig självt.</string>
     <string name="lastfm_continue_in_browser">Fortsätt till Last.fm</string>
     <string name="lastfm_open_again">Öppna Last.fm igen</string>
     <string name="lastfm_sign_in_expired">Inloggningen har gått ut. Tryck på Fortsätt till Last.fm för att försöka igen.</string>

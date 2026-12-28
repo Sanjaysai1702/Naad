@@ -27,24 +27,24 @@ val AccentRed = Color(0xFFFA2D48)
 private val DarkColors = darkColorScheme(
     primary = Color.White,
     onPrimary = Color.Black,
-    background = Color.Black,
+    background = Color(0xFF090B12),
     onBackground = Color.White,
-    surface = Color(0xFF0D0D0F),
+    surface = Color(0xFF121621),
     onSurface = Color.White,
-    surfaceVariant = Color(0xFF1C1C1E),
-    onSurfaceVariant = Color(0xFF8E8E93),
+    surfaceVariant = Color(0xFF202535),
+    onSurfaceVariant = Color(0xFFAFB7CB),
     outline = Color(0xFF2C2C2E),
 )
 
 private val LightColors = lightColorScheme(
     primary = Color.Black,
     onPrimary = Color.White,
-    background = Color.White,
+    background = Color(0xFFF7F9FF),
     onBackground = Color.Black,
     surface = Color(0xFFF7F7F9),
     onSurface = Color.Black,
     surfaceVariant = Color(0xFFF2F2F7),
-    onSurfaceVariant = Color(0xFF6E6E73),
+    onSurfaceVariant = Color(0xFF52596A),
     outline = Color(0xFFE5E5EA),
 )
 

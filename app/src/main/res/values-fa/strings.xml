@@ -550,7 +550,7 @@
     <string name="shared_link">پیوند اشتراک‌گذاری‌شده</string>
     <string name="opened_file">فایل بازشده</string>
     <string name="radio_started">رادیوی %1$s شروع شد</string>
-    <string name="saved_to_bitchord_folder">در Music/BitChord ذخیره شد</string>
+    <string name="saved_to_bitchord_folder">در Music ذخیره شد</string>
     <string name="nothing_downloading">چیزی در حال دانلود نیست</string>
     <string name="nothing_to_explore">در حال حاضر چیزی برای کاوش نیست</string>
     <string name="no_youtube_music_results">نتیجه‌ای از یوتیوب موزیک یافت نشد</string>
@@ -633,7 +633,6 @@
     <string name="integrate_spotify_canvas">راه‌اندازی بوم اسپاتیفای</string>
     <string name="lastfm_login">ورود به لست‌اف‌ام</string>
     <string name="lastfm_login_description">برای فعال‌سازی اسکرابل با حساب لست‌اف‌ام خود وارد شوید.</string>
-    <string name="lastfm_waiting_for_approval">در صفحهٔ لست‌اف‌ام به بیت‌کورد اجازه دهید، سپس به اینجا برگردید. این مرحله به‌طور خودکار تمام می‌شود.</string>
     <string name="lastfm_continue_in_browser">ادامه به لست‌اف‌ام</string>
     <string name="lastfm_open_again">باز کردن دوبارهٔ لست‌اف‌ام</string>
     <string name="lastfm_sign_in_expired">مهلت آن ورود منقضی شد. برای تلاش مجدد روی «ادامه به لست‌اف‌ام» ضربه بزنید.</string>
@@ -1064,7 +1063,6 @@
     <string name="listen_together_custom_server_dialog_message">این دورهمی روی یک سرور خارجی میزبانی می‌شود:\n\n%1$s\n\nآیا می‌خواهید سرور دورهمی خود را تغییر دهید و به دورهمی %2$s بپیوندید؟</string>
     <string name="listen_together_custom_server_switch_and_join">تغییر و پیوستن</string>
     <string name="listen_together_official_server_dialog_title">تغییر به سرور رسمی؟</string>
-    <string name="listen_together_official_server_dialog_message">این دورهمی روی سرور رسمی بیت‌کورد میزبانی می‌شود.\n\nآیا می‌خواهید به سرور رسمی برگردید و به دورهمی %1$s بپیوندید؟</string>
     <string name="listen_together_switch_failed_stayed_in_party">پیوستن به دورهمی ممکن نشد: %1$s. در دورهمی %2$s باقی ماندید.</string>
     <string name="listen_together_switch_failed">پیوستن به دورهمی ممکن نشد: %1$s.</string>
     <string name="listen_together_ping">%1$d میلی‌ثانیه</string>
