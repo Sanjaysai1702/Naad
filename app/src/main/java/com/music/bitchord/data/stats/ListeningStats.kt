@@ -479,8 +479,16 @@ object ListeningStats {
     val personalizationEnabled: StateFlow<Boolean> = _personalizationEnabled.asStateFlow()
     private var privacyPrefs: android.content.SharedPreferences? = null
 
+    // Count toggles at their source. A Boolean StateFlow may conflate brief OFF/ON changes.
+    private val _personalizationRevision = MutableStateFlow(0L)
+    internal val personalizationRevision = _personalizationRevision.asStateFlow()
+
+    @Synchronized
     fun setPersonalizationEnabled(enabled: Boolean) {
+        if (enabled == _personalizationEnabled.value) return
         _personalizationEnabled.value = enabled
+        if (!enabled) ListeningRecorder.stopPersonalization()
+        _personalizationRevision.value += 1
         privacyPrefs?.edit()?.putBoolean(KEY_PERSONALIZATION_ENABLED, enabled)?.apply()
     }
 

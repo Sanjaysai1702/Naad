@@ -27,16 +27,19 @@ Rollback: At the user's request, the experimental TLS listener, desktop certific
 
 ## v57 Network Privacy Inventory (Q4 Reconciliation)
 
-All production remote sockets observed on Realme 7 (`RMX2151`, Android 12, `uid=10489`) used port `443` (HTTPS; `usesCleartextTraffic="false"` in merged release manifest). 15s idle interval produced `0 B` RX / `0 B` TX. Application logcat check produced zero credential/token leaks (`Q2_LOGCAT_CLEAN`).
+Evidence categories used below:
+- **DEVICE OBSERVED**: Realme 7 (`RMX2151`, Android 12, `uid=10489`) socket/logcat check — all remote sockets on port `443` (`usesCleartextTraffic="false"` in merged release manifest), 15s idle `0 B` RX / `0 B` TX, `Q2_LOGCAT_CLEAN`.
+- **CONTROLLED-TEST VERIFIED**: JVM unit tests (`Q4NetworkPrivacyTest`, `Q5PersonalizationPrivacyTest`, `E2FeedRefreshTest`, `FinalFourUpgradesTest`) using `MockWebServer` / loopback `ServerSocket` and synthetic inputs.
+- **SOURCE REVIEWED**: Static inspection of client code and build defaults; live third-party TLS payload inspection was not performed.
 
 | Service | Destination | Purpose | Trigger | Data Categories | Optional | Disabled Behavior | Verification |
 |---|---|---|---|---|---|---|---|
-| YouTube Music / Innertube | `music.youtube.com`, `www.youtube.com`, `youtubei.googleapis.com` | Home, search, streaming, playback | User launch, search, play | Queries, track IDs, session cookies when signed in | Core | Playback requires network or saved local files | DEVICE OBSERVED |
+| YouTube Music / Innertube | `music.youtube.com`, `www.youtube.com`, `youtubei.googleapis.com` | Home, search, streaming, playback | User launch, search, play | Queries, track IDs, session cookies when signed in | Core | Playback requires network or saved local files | DEVICE OBSERVED + CONTROLLED-TEST VERIFIED (signed-out header omission & URL validation) |
 | Artwork CDNs | `i.ytimg.com`, `lh3.googleusercontent.com`, `misc.scdn.co` | Album/artist thumbnails | UI list/player render | Image URLs | Core | Uses local/cached art offline | SOURCE REVIEWED |
 | Lyrics providers | `lrc.red`, `lrclib.net`, `lyrics.kugou.com`, `lyrics-api.binimum.org`, `lyrics-api.boidu.dev`, `unison.boidu.dev`, `genius.com` | Synced/plain lyrics | Track load with lyrics enabled | Track title, artist, duration | Yes | Custom/offline lyrics still work | SOURCE REVIEWED |
-| Playlist import | `open.spotify.com`, `api.spotify.com`, `www.jiosaavn.com` | User-initiated playlist import | Paste link + tap Import | Playlist URL/ID | Yes | No background traffic | DEVICE OBSERVED |
+| Playlist import | `open.spotify.com`, `api.spotify.com`, `www.jiosaavn.com` | User-initiated playlist import | Paste link + tap Import | Playlist URL/ID | Yes | No background traffic; `youtubePlaylistId` enforces HTTPS + exact host | DEVICE OBSERVED + CONTROLLED-TEST VERIFIED |
 | Optional audio models | `github.com/kushagrasinghx/BitChord/releases/download/v1.11.1` | Automix/Karaoke ONNX weights | User taps Download | HTTPS GET | Yes | Absent model skips feature; source disclosed in Settings | DEVICE OBSERVED |
 | Update checker | `api.github.com` (`Sanjaysai1702/Naad`) | Check newer Naad release | Launch (if enabled) or manual check | App version | Yes | Toggle `Check for updates on launch` stops startup requests | SOURCE REVIEWED |
 | Scrobbling / Presence / Discord | `ws.audioscrobbler.com`, `api.listenbrainz.org`, `discord.com`, `api.bitchord.kushagrasingh.in` | Optional integrations | User opt-in / API keys | Track metadata | Yes | Disabled by default (`LASTFM_*`, `LISTEN_TOGETHER_SERVER`, `ADDON_AUTH_SERVER` blank `""`) | SOURCE REVIEWED |
 
-**Remaining limitation:** No TLS-intercepting proxy body inspection was run against live third-party provider responses.
+**Remaining limitation:** No TLS-intercepting proxy body inspection was run against live third-party provider responses. This document does not claim universal privacy guarantees.

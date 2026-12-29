@@ -133,4 +133,34 @@ class FinalFourUpgradesTest {
             temp.delete()
         }
     }
+
+    @Test
+    fun `D2 fetchResumableFile deletes partial file on ETag mismatch`() = runBlocking {
+        val full = ByteArray(1000) { (it % 251).toByte() }
+        val (server, seenRange, stop) = startOneShotServer {
+            Triple(
+                206,
+                listOf("Content-Range" to "bytes 400-999/1000", "ETag" to "\"etag-new\""),
+                full.copyOfRange(400, 1000),
+            )
+        }
+        val temp = File.createTempFile("naad_d2_etag_", ".part")
+        try {
+            temp.writeBytes(full.copyOfRange(0, 400))
+            val failed = runCatching {
+                Downloader.fetchResumableFile(
+                    url = "http://127.0.0.1:${server.localPort}/track",
+                    partFile = temp,
+                    expectedTotal = 1000L,
+                    expectedEtag = "\"etag-old\"",
+                )
+            }.isFailure
+            assertEquals("bytes=400-", seenRange.get())
+            org.junit.Assert.assertTrue(failed)
+            org.junit.Assert.assertFalse(temp.exists())
+        } finally {
+            stop()
+            temp.delete()
+        }
+    }
 }

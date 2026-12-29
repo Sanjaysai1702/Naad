@@ -77,7 +77,6 @@ import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.settings.SearchHistory
 import com.music.bitchord.download.Downloads
-import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -215,15 +214,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
-    private val _results = MutableStateFlow<UiState<List<SearchResult>>?>(null)
-    val results: StateFlow<UiState<List<SearchResult>>?> = _results.asStateFlow()
+    private val searchController = SearchPersonalizationController(
+        scope = viewModelScope,
+        fetch = ::fetchSearchCandidates,
+        next = { token, filter ->
+            boundedSearch { YtMusicRepository.searchContinuation(token, filter) }.getOrNull()
+        },
+        playCounts = {
+            listenerSummary(ReplayPeriod.ALL_TIME, listenerKey()).songs.associate { it.song.videoId to it.plays }
+        },
+        prefetch = ::prefetchTopResult,
+    )
+    val results = searchController.results
+    val searchLoadingMore = searchController.loadingMore
 
     /** The mixed YouTube Music result page is the fast, useful default. */
     private val _filter = MutableStateFlow(SearchFilter.ALL)
     val filter: StateFlow<SearchFilter> = _filter.asStateFlow()
-
-    private val _searchLoadingMore = MutableStateFlow(false)
-    val searchLoadingMore: StateFlow<Boolean> = _searchLoadingMore.asStateFlow()
 
     /** Increments once per first-page request so the UI can reset its list. */
     private val _searchScrollReset = MutableStateFlow(0)
@@ -289,43 +296,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    // The search pipeline's own state. Declared here, above [init], because
-    // that is where the collector is started from and a property declared
-    // below it would still be null when it runs. See [startSearchPipeline].
-
-    // Each deliberate submission has a new request ID, even when refreshing the same query.
-    private val searchRequests = MutableStateFlow<SearchRequest?>(null)
     // Null cancels both pending completions and any fallback card lookup.
     private val suggestRequests = MutableStateFlow<String?>(null)
-
-    private val newestRequestId = AtomicLong(0L)
-
-    /**
-     * Results of recent searches, so a query searched before is answered
-     * without asking again. That covers the two ways a query is repeated most:
-     * a filter tab, which re-runs the same text against a different tab and
-     * then usually goes back, and a term tapped out of the recent searches.
-     *
-     * Its other half is [prefixMatch], which is what the typeahead makes worth
-     * keeping: picking "coldplay yellow" off a list is normally preceded by
-     * having searched "coldplay", and those results are close enough to leave
-     * up for the moment the narrower one takes rather than blanking the page
-     * to a spinner.
-     */
-    private data class SearchCacheEntry(
-        val rows: List<SearchResult>,
-        val continuation: String?,
-    )
-
-    private data class SearchSession(
-        val key: String,
-        val requestId: Long,
-        val filter: SearchFilter,
-        val continuation: String?,
-    )
-
-    private val searchCache = LruCache<String, SearchCacheEntry>(SEARCH_CACHE_ENTRIES)
-    private var searchSession: SearchSession? = null
 
     /** Synced lyrics for whatever is playing; null while unknown or absent. */
     private val _lyrics = MutableStateFlow<List<LyricLine>?>(null)
@@ -1610,8 +1582,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
     }
 
+    private val feedRefreshController = FeedRefreshController(
+        clockMs = { android.os.SystemClock.elapsedRealtime() },
+        isOnline = ::isNetworkOnline,
+        isPowerSaveMode = ::isPowerSaveMode,
+        isMetered = ::isNetworkMetered,
+    )
+    private val topPicksFileLock = Any()
+    private var localMixes: List<HomeShelf> = emptyList()
+
     init {
-        startSearchPipeline()
         startSuggestPipeline()
         loadHome()
         // Explore waits for its tab (see [onExploreShown]): its category list
@@ -1671,19 +1651,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             AppUpdateChecker.clearCache(getApplication())
             if (AppSettings.autoUpdateCheck.value) AppUpdateChecker.check()
         }
-        viewModelScope.launch {
-                        ListeningStats.personalizationEnabled.drop(1).collect {
-                personalizationGeneration.incrementAndGet()
-                newestRequestId.incrementAndGet()
-                searchSession = null
-                _searchLoadingMore.value = false
-                topPicksJob?.cancel()
-                _topPicks.value = null
-                topPicksSlotShown = null
-                File(getApplication<Application>().filesDir, TOP_PICKS_FILE).delete()
-                searchCache.evictAll()
-                val activeQuery = _query.value
-                if (activeQuery.isNotBlank()) submitSearch()
+        viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            ListeningStats.personalizationRevision.drop(1).collect {
+                invalidateLocalShelves()
                 loadHome()
             }
         }
@@ -1701,7 +1671,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Call when the home tab becomes visible. */
     private var chartRegion = Innertube.currentRegion
-    private val personalizationGeneration = java.util.concurrent.atomic.AtomicLong(0L)
     private var libraryLoadJob: kotlinx.coroutines.Job? = null
     private var libraryLoadIdentity: String? = null
     private var homeCheckMs = android.os.SystemClock.elapsedRealtime()
@@ -1709,8 +1678,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun isPowerSaveMode(): Boolean =
         (getApplication<Application>().getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true
 
+    private fun isNetworkOnline(): Boolean {
+        val cm = getApplication<Application>().getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun isNetworkMetered(): Boolean {
+        val cm = getApplication<Application>().getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
+        return cm.isActiveNetworkMetered
+    }
+
+
     fun onHomeShown() {
-        if (isPowerSaveMode()) return
+        if (isPowerSaveMode() || isNetworkMetered() || !isNetworkOnline()) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (chartsDue(now, homeCheckMs) && _home.value is UiState.Success &&
             _selectedHomeChip.value == null && !_homeLoadingMore.value && _homePendingShelves.value == 0 &&
@@ -1935,7 +1916,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var recentReleases: List<ShelfItem> = emptyList()
 
-    fun loadHome() {
+    fun loadHome(manual: Boolean = false) {
+        val homeIdentity = listenerKey()
+        if (!manual && feedRefreshController.isInFlight(FeedRefreshController.Kind.HOME, homeIdentity)) return
+        if (!manual && (isPowerSaveMode() || isNetworkMetered() || !isNetworkOnline()) && _home.value is UiState.Success) return
+        feedRefreshController.trigger(viewModelScope, FeedRefreshController.Kind.HOME, homeIdentity, manual = manual, hasCachedData = _home.value is UiState.Success) { _home.first { it !is UiState.Loading } is UiState.Success }
+        localMixes = emptyList()
         recentReleases = emptyList()
         homeCheckMs = android.os.SystemClock.elapsedRealtime()
         val identity = listenerKey()
@@ -2011,11 +1997,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadTopPicks(identity: String?, rebuild: Boolean) {
         topPicksJob?.cancel()
         val file = File(getApplication<Application>().filesDir, TOP_PICKS_FILE)
+        if (!ListeningStats.personalizationEnabled.value) {
+            _topPicks.value = null
+            _topPicksLoading.value = false
+            topPicksSlotShown = null
+            file.delete()
+            return
+        }
+        val genAtStart = ListeningStats.personalizationRevision.value
         val slot = topPicksSlot()
         topPicksJob = viewModelScope.launch {
             val stored = withContext(Dispatchers.IO) {
                 runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()?.let(TopPicks::decode)
             }?.takeIf { it.listener == identity && it.picks.isNotEmpty() }
+            if (identity != listenerKey() || !canPublishPersonalized(genAtStart)) return@launch
             stored?.let { AppleArtistPhotos.seed(it.photos) }
             if (stored != null) {
                 _topPicks.value = stored.picks
@@ -2029,7 +2024,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             _topPicksLoading.value = _topPicks.value == null
             val built = buildTopPicks(stored)
-            if (identity != listenerKey()) return@launch
+            if (identity != listenerKey() || !canPublishPersonalized(genAtStart)) return@launch
             _topPicksLoading.value = false
             if (built == null || built.picks.isEmpty()) {
                 if (_topPicks.value == null) _topPicks.value = emptyList()
@@ -2039,18 +2034,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             topPicksSlotShown = slot
             withContext(Dispatchers.IO) {
                 runCatching {
-                    file.writeText(
-                        TopPicks.encode(
-                            TopPicks.Stored(
-                                listener = identity,
-                                day = slot,
-                                picks = built.picks,
-                                photos = AppleArtistPhotos.snapshot(),
-                                affinity = built.affinity,
-                                recent = built.recent,
-                            ),
+                    val encoded = TopPicks.encode(
+                        TopPicks.Stored(
+                            listener = identity,
+                            day = slot,
+                            picks = built.picks,
+                            photos = AppleArtistPhotos.snapshot(),
+                            affinity = built.affinity,
+                            recent = built.recent,
                         ),
                     )
+                    val pending = File.createTempFile("picks", ".tmp", file.parentFile)
+                    try {
+                        pending.writeText(encoded)
+                        synchronized(topPicksFileLock) {
+                            if (canPublishPersonalized(genAtStart)) pending.renameTo(file)
+                        }
+                    } finally {
+                        pending.delete()
+                    }
                 }
             }
         }
@@ -2096,14 +2098,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** This app's own Replay chart for the month — Top Picks' second opinion, and all it has signed out. */
-    fun resetLocalRecommendations() {
-        HomeHistory.reset(listenerKey())
+    private fun canPublishPersonalized(revision: Long) =
+        revision == ListeningStats.personalizationRevision.value && ListeningStats.personalizationEnabled.value
+
+    private fun invalidateLocalShelves() {
         topPicksJob?.cancel()
         _topPicks.value = null
+        _topPicksLoading.value = false
         topPicksSlotShown = null
-        File(getApplication<Application>().filesDir, TOP_PICKS_FILE).delete()
-        searchCache.evictAll()
+        synchronized(topPicksFileLock) {
+            File(getApplication<Application>().filesDir, TOP_PICKS_FILE).delete()
+        }
+        // A metered/offline refresh may be deferred. Remove only the locally generated rows now.
+        val visible = (_home.value as? UiState.Success)?.data
+        if (visible != null && localMixes.isNotEmpty()) {
+            _home.value = UiState.Success(visible.filterNot { row -> localMixes.any { it === row } })
+            localMixes.forEach { homeSeenTitles.remove(it.title.lowercase(Locale.ROOT)) }
+        }
+        localMixes = emptyList()
+    }
+
+    fun resetLocalRecommendations() {
+        HomeHistory.reset(listenerKey())
+        invalidateLocalShelves()
+        searchController.resetAndRefresh()
         loadHome()
     }
 
@@ -2152,11 +2170,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun addLocalMixes(identity: String?, generation: Long) {
         if (!ListeningStats.personalizationEnabled.value) return
+        val genAtStart = ListeningStats.personalizationRevision.value
         val source = (_home.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             val chart = runCatching { listenerSummary(ReplayPeriod.ALL_TIME, identity) }.getOrNull()
                 ?: return@launch
-            if (chart.songs.isEmpty() || !isCurrentHomeLoad(identity, generation)) return@launch
+            if (chart.songs.isEmpty() || !isCurrentHomeLoad(identity, generation) || !canPublishPersonalized(genAtStart)) return@launch
             val releases = recentReleases
             val mixes = withContext(Dispatchers.Default) {
                 val heard = chart.songs.mapTo(hashSetOf()) { it.song.videoId }
@@ -2201,8 +2220,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 discovery + listOfNotNull(because, old, replay) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
                     .filter { mix -> mix.items.isNotEmpty() && source.none { it.title.equals(mix.title, true) } }
             }
-            if (mixes.isNotEmpty() && isCurrentHomeLoad(identity, generation) &&
+            if (mixes.isNotEmpty() && canPublishPersonalized(genAtStart) && isCurrentHomeLoad(identity, generation) &&
                 (_home.value as? UiState.Success)?.data === source) {
+                localMixes = mixes
                 publishHomeShelves(mixes, prepend = true)
             }
         }
@@ -2379,20 +2399,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun loadLibrary() {
+    fun loadLibrary(manual: Boolean = false) {
         if (!_signedIn.value) return
         val identity = listenerKey()
-        if (libraryLoadJob?.isActive == true && libraryLoadIdentity == identity) return
         if (libraryLoadIdentity != identity) libraryLoadJob?.cancel()
         libraryLoadIdentity = identity
-        if (_library.value !is UiState.Success) _library.value = UiState.Loading
-        libraryLoadJob = viewModelScope.launch {
-            try {
-                fetchLibrary(identity)
-            } finally {
-                if (libraryLoadIdentity == identity) libraryLoadJob = null
-            }
+        val hasCached = _library.value is UiState.Success
+        if (!hasCached) _library.value = UiState.Loading
+        val job = feedRefreshController.trigger(
+            scope = viewModelScope,
+            kind = FeedRefreshController.Kind.LIBRARY,
+            accountId = identity,
+            manual = manual,
+            hasCachedData = hasCached,
+        ) {
+            fetchLibrary(identity)
+            _library.value is UiState.Success
         }
+        if (job != null) libraryLoadJob = job
     }
 
     private suspend fun fetchLibrary(identity: String?) {
@@ -2501,7 +2525,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Records a track entity from a search hit.
-     * Checks _typeaheadResults first (live media while typing), then _results
+     * Checks _typeaheadResults first (live media while typing), then results
      * (committed search). Falls back to recording the raw query if no song data
      * is available.
      */
@@ -2533,7 +2557,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         // Fall back to committed search results.
-        val topResult = (_results.value as? UiState.Success)?.data?.firstOrNull {
+        val topResult = (results.value as? UiState.Success)?.data?.firstOrNull {
             it is SearchResult.TopTrack || it is SearchResult.Track
         }
         if (topResult is SearchResult.Track) {
@@ -2599,14 +2623,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _typeaheadResults.value = emptyList()
     }
 
-    private fun invalidateSearch() {
-        newestRequestId.incrementAndGet()
-        searchRequests.value = null
+    private fun invalidateSearch(clearCache: Boolean = false) {
+        searchController.clear(clearCache)
         addonSearchJob?.cancel()
         _addonResults.value = null
-        searchSession = null
-        _searchLoadingMore.value = false
-        _results.value = null
         clearSuggestions()
     }
 
@@ -2726,141 +2746,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runSearch()
     }
 
-    /**
-     * A search asked for, as a request the pipeline below decides what to do
-     * with.
-     *
-     * [requestId] is what makes a late answer harmless: a response is only
-     * written to the screen if its id is still the newest one asked for.
-     *
-     * [refresh] sends the request even when this exact query is cached: an
-     * explicit submit is what files the query in the account's history, and
-     * what the user reaches for to get a fresh answer.
-     */
-    private data class SearchRequest(
-        val query: String,
-        val filter: SearchFilter,
-        val requestId: Long,
-        val refresh: Boolean = false,
-    )
-
-    private fun cacheKey(query: String, filter: SearchFilter) = "${filter.name}:$query"
-
-    /**
-     * The results of the longest earlier query this one starts with — near
-     * enough to leave up while the narrower search runs.
-     */
-    private fun prefixMatch(query: String, filter: SearchFilter): List<SearchResult>? {
-        val prefix = "${filter.name}:"
-        return searchCache.snapshot()
-            .filterKeys { it.startsWith(prefix) && query.startsWith(it.removePrefix(prefix), true) }
-            .maxByOrNull { it.key.length }
-            ?.value
-            ?.rows
-    }
-
     private fun runSearch(refresh: Boolean = false) {
         val query = _query.value.trim()
         if (query.isEmpty()) {
             invalidateSearch()
             return
         }
-        val id = newestRequestId.incrementAndGet()
         _searchScrollReset.value += 1
-        searchSession = null
-        _searchLoadingMore.value = false
-        searchRequests.value = SearchRequest(query, _filter.value, id, refresh)
+        searchController.search(query, _filter.value, refresh)
     }
 
-    /** Show cached results while refreshing, and cancel stale lookups on edits or account changes. */
-    private fun startSearchPipeline() = viewModelScope.launch {
-        searchRequests
-            .collectLatest { request ->
-                if (request == null || request.requestId != newestRequestId.get()) return@collectLatest
-                val personalizationAtStart = ListeningStats.personalizationEnabled.value
-                val genAtStart = personalizationGeneration.get()
-                val key = cacheKey(request.query, request.filter)
-                if (request.filter.requiresAuth && !_signedIn.value) {
-                    _results.value = UiState.Error(text(R.string.library_sign_in_description))
-                    return@collectLatest
-                }
-                val exact = searchCache.get(key)
-                val cached = exact?.rows ?: prefixMatch(request.query, request.filter)
-                _results.value = cached?.let { UiState.Success(it) } ?: UiState.Loading
-                // An explicit submit still has to reach the server even when
-                // the same query is cached: that call is what records it in
-                // the account's history.
-                if (exact != null && !request.refresh) {
-                    searchSession = SearchSession(key, request.requestId, request.filter, exact.continuation)
-                    return@collectLatest
-                }
-
-                // Use the listener's session for the deliberate search only.
-                val (result, extra) = coroutineScope {
-                    val sources = async { sourceResults(request.query, request.filter) }
-                    boundedSearch { YtMusicRepository.searchPage(request.query, request.filter, anonymous = false) } to sources.await()
-                }
-                if (request.requestId != newestRequestId.get()) return@collectLatest
-                val page = result.getOrNull()
-                val rows = withContext(Dispatchers.Default) {
-                    val primary = distinctSearchRows(page?.rows.orEmpty())
-                    val candidates = if (primary.isEmpty()) {
-                        val local = if (request.filter == SearchFilter.ALL || request.filter == SearchFilter.SONGS)
-                            (_librarySongs.value as? UiState.Success)?.data.orEmpty() else emptyList()
-                        searchFallback(request.query, exact?.rows, local)
-                    } else if (request.filter == SearchFilter.ALL) {
-                        supplementSongMatches(request.query, primary) {
-                            YtMusicRepository.search(request.query, SearchFilter.SONGS)
-                        }
-                    } else primary
-                    val plays = if (personalizationAtStart && ListeningStats.personalizationEnabled.value) {
-                        listenerSummary(ReplayPeriod.ALL_TIME, listenerKey())
-                            .songs.associate { it.song.videoId to it.plays }
-                    } else emptyMap()
-                    distinctSearchRows(extra.first + rankSearchRows(request.query, candidates, plays, showTopCard = request.filter == SearchFilter.ALL) + extra.second)
-                }
-                if (request.requestId != newestRequestId.get() || genAtStart != personalizationGeneration.get() || personalizationAtStart != ListeningStats.personalizationEnabled.value) return@collectLatest
-                if (rows.isEmpty()) {
-                    _results.value = UiState.Error(result.exceptionOrNull()?.friendly() ?: text(R.string.no_results))
-                    return@collectLatest
-                }
-                if (page != null && page.rows.isNotEmpty()) searchCache.put(key, SearchCacheEntry(rows, page.continuation))
-                searchSession = SearchSession(key, request.requestId, request.filter, page?.continuation)
-                _results.value = UiState.Success(rows)
-                prefetchTopResult(rows)
-            }
-    }
-
-    /**
-     * Continues the visible search only when the list reaches its end. This is
-     * deliberately separate from the first-page request: waiting for every
-     * continuation was the reason a search sat on a spinner for seconds.
-     */
-    fun loadMoreSearchResults() {
-        val session = searchSession ?: return
-        val genAtStart = personalizationGeneration.get()
-        val token = session.continuation ?: return
-        if (_searchLoadingMore.value) return
-        _searchLoadingMore.value = true
-        viewModelScope.launch {
-            val query = _query.value
-            val page = boundedSearch { YtMusicRepository.searchContinuation(token, session.filter) }.getOrNull()
-            // Sort just the new page so scrolling never moves an existing row.
-            val appended = withContext(Dispatchers.Default) {
-                rankSearchRows(query, page?.rows.orEmpty(), showTopCard = false)
-            }
-            if (genAtStart == personalizationGeneration.get() && searchSession == session && session.requestId == newestRequestId.get()) {
-                if (page != null) {
-                    val current = (_results.value as? UiState.Success)?.data.orEmpty()
-                    val merged = distinctSearchRows(current + appended)
-                    searchCache.put(session.key, SearchCacheEntry(merged, page.continuation))
-                    searchSession = session.copy(continuation = page.continuation)
-                    _results.value = UiState.Success(merged)
-                }
-                _searchLoadingMore.value = false
-            }
+    private suspend fun fetchSearchCandidates(
+        query: String,
+        filter: SearchFilter,
+        cached: List<SearchResult>?,
+        policyRefresh: Boolean,
+    ): SearchPersonalizationController.Candidates {
+        if (filter.requiresAuth && !_signedIn.value) {
+            return SearchPersonalizationController.Candidates(
+                emptyList(), cacheable = false, emptyMessage = text(R.string.library_sign_in_description),
+            )
         }
+        val (result, extra) = coroutineScope {
+            val sources = async { sourceResults(query, filter) }
+            // Refreshing the local preference isn't a new deliberate search.
+            boundedSearch {
+                YtMusicRepository.searchPage(query, filter, anonymous = policyRefresh && !filter.requiresAuth)
+            } to sources.await()
+        }
+        val page = result.getOrNull()
+        val rows = withContext(Dispatchers.Default) {
+            val primary = distinctSearchRows(page?.rows.orEmpty())
+            if (primary.isEmpty()) {
+                val local = if (filter == SearchFilter.ALL || filter == SearchFilter.SONGS)
+                    (_librarySongs.value as? UiState.Success)?.data.orEmpty() else emptyList()
+                searchFallback(query, cached, local)
+            } else if (filter == SearchFilter.ALL) {
+                supplementSongMatches(query, primary) { YtMusicRepository.search(query, SearchFilter.SONGS) }
+            } else primary
+        }
+        return SearchPersonalizationController.Candidates(
+            rows, page?.continuation, extra.first, extra.second,
+            cacheable = !page?.rows.isNullOrEmpty(),
+            emptyMessage = result.exceptionOrNull()?.friendly() ?: text(R.string.no_results),
+        )
     }
+
+    fun loadMoreSearchResults() = searchController.loadMore()
 
     /** One debounced lookup for both kinds of suggestion. Only ask for a
      * separate anonymous search if there were no cards and typing has paused. */
@@ -3015,7 +2947,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
          */
         const val TYPEAHEAD_MAX_RESULTS = 15
 
-        const val SEARCH_CACHE_ENTRIES = 100
 
         /**
          * How long any one source gets to answer a search.
@@ -4112,8 +4043,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearAccountSearch() {
-        searchCache.evictAll()
-        invalidateSearch()
+        invalidateSearch(clearCache = true)
         _query.value = ""
         if (_filter.value == SearchFilter.LIBRARY) _filter.value = SearchFilter.ALL
     }

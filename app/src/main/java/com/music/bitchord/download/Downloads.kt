@@ -1400,24 +1400,26 @@ object Downloads {
 
                 // Reservation and allocation happen together, so two workers
                 // finishing the same artist/title cannot choose one name.
-                val destination = DownloadStore.reserveAndBegin(context, name, route.mimeType)
+                val destination = DownloadStore.reserveAndBegin(context, name, route.mimeType, preserveExistingPart = true)
                 pending = destination
-                destination.openStream().use { sink ->
-                    var checkedAt = 0L
-                    route.write(sink) { written, total ->
-                        val fraction = written.toFloat() / total
-                        _active.update { it + (id to DownloadState.Running(fraction)) }
-                        DownloadSession.running(id, fraction)
-                        // The length is known here, so the remainder is exact
-                        // rather than estimated: this is the one place a doomed
-                        // transfer can be stopped with a real number to report.
-                        if (written - checkedAt >= SPACE_RECHECK_BYTES) {
-                            checkedAt = written
-                            DownloadStore.requireTransferSpace(
-                                context,
-                                (total - written).takeIf { it > 0 },
-                            )
-                        }
+                val resumeOffset = destination.existingBytes
+                var checkedAt = 0L
+                val onProgress: (Long, Long) -> Unit = { written, total ->
+                    val fraction = written.toFloat() / total
+                    _active.update { it + (id to DownloadState.Running(fraction)) }
+                    DownloadSession.running(id, fraction)
+                    if (written - checkedAt >= SPACE_RECHECK_BYTES) {
+                        checkedAt = written
+                        DownloadStore.requireTransferSpace(context, (total - written).takeIf { it > 0 })
+                    }
+                }
+                val partFile = destination.partFile
+                val writeFile = route.writeFile
+                if (partFile != null && writeFile != null) {
+                    writeFile(partFile, onProgress)
+                } else {
+                    destination.openStream(append = resumeOffset > 0L).use { sink ->
+                        route.write(sink, onProgress)
                     }
                 }
                 val words = lyrics?.await()
@@ -1433,6 +1435,9 @@ object Downloads {
                 clear(id)
                 Log.d(TAG, "saved $name")
             }
+        } catch (e: java.io.IOException) {
+            pending?.preserveForResume()
+            throw e
         } catch (e: Throwable) {
             pending?.abort()
             throw e
@@ -1467,6 +1472,7 @@ object Downloads {
         val taggable: Boolean = true,
         val offlineHls: Manifest? = null,
         val write: suspend (OutputStream, (written: Long, total: Long) -> Unit) -> Unit,
+        val writeFile: (suspend (File, (written: Long, total: Long) -> Unit) -> Unit)? = null,
     )
 
     /**
@@ -1554,6 +1560,7 @@ object Downloads {
                 write = { sink, onProgress ->
                     Downloader.fetchDirect(stream.url, stream.headers, sink, onProgress)
                 },
+                writeFile = { part, onProgress -> Downloader.fetchResumableFile(stream.url, stream.headers, part, onProgress = onProgress) },
             )
             is Downloader.Probe.Manifest -> {
                 val dash = probe.dash

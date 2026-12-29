@@ -90,7 +90,7 @@ object DownloadStore {
      * the other. The reservation closes the gap between choosing and writing,
      * and is released by [Pending.commit] or [Pending.abort].
      */
-    fun reserveAndBegin(context: Context, baseName: String, mimeType: String): Pending = synchronized(nameLock) {
+    fun reserveAndBegin(context: Context, baseName: String, mimeType: String, preserveExistingPart: Boolean = false): Pending = synchronized(nameLock) {
         val dot = baseName.lastIndexOf('.')
         val stem = if (dot > 0) baseName.substring(0, dot) else baseName
         val extension = if (dot > 0) baseName.substring(dot) else ""
@@ -346,10 +346,18 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
         /** The bytes being built, whether this is a MediaStore row or a legacy `.part` file. */
         val tagUri: Uri get() = part?.let(Uri::fromFile) ?: uri
 
-        fun openStream(): OutputStream =
-            part?.outputStream()
+        internal val partFile: File? get() = part
+        val existingBytes: Long get() = part?.takeIf { it.exists() }?.length() ?: 0L
+
+        fun openStream(append: Boolean = false): OutputStream =
+            part?.let { java.io.FileOutputStream(it, append && it.exists() && it.length() > 0L) }
                 ?: context.contentResolver.openOutputStream(uri)
                 ?: error("Could not open $name for writing")
+
+        /** Release reservation while keeping the `.part` file for the next resume attempt. */
+        fun preserveForResume() {
+            releaseOnce()
+        }
 
         /** @return the uri the finished file can be reached at. */
         fun commit(): Uri {
@@ -399,14 +407,14 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
      *   made — a failure worth surfacing, since every one of them means the
      *   download cannot start rather than that it might not finish.
      */
-    fun begin(context: Context, name: String, mimeType: String): Pending {
+    fun begin(context: Context, name: String, mimeType: String, preserveExistingPart: Boolean = false): Pending {
         requireFreeSpace(StatFs(freeSpacePath(context)).availableBytes, MIN_FREE_BYTES)
         if (!AppSettings.exportDownloads.value) {
             val target = privateFile(context, name)
             val folder = target.parentFile ?: error("No download folder")
             if (!folder.exists() && !folder.mkdirs()) error("Could not create ${folder.path}")
             val part = File(folder, ".$name.part")
-            part.delete()
+            if (!preserveExistingPart) part.delete()
             return Pending(context, Uri.fromFile(target), name, part = part, target = target)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -436,7 +444,7 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
         val folder = target.parentFile ?: error("No Music folder on this device")
         if (!folder.exists() && !folder.mkdirs()) error("Could not create ${folder.path}")
         val part = File(folder, "$name.part")
-        part.delete()
+        if (!preserveExistingPart) part.delete()
         return Pending(context, Uri.fromFile(target), name, part = part, target = target)
     }
 

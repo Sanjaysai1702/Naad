@@ -6,6 +6,7 @@ import com.music.bitchord.data.model.durationMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
@@ -17,17 +18,33 @@ object ListeningRecorder {
     private var sampled: Song? = null
     private var samplesSinceFlush = 0
 
+    fun onSample(song: Song, durationMs: Long) = sample(song, durationMs) {
+        android.os.SystemClock.elapsedRealtime()
+    }
+
     @Synchronized
-    fun onSample(song: Song, durationMs: Long) {
+    internal fun sample(song: Song, durationMs: Long, clock: () -> Long) {
+        // Enrichment can start a network request, so a guard in record() alone is too late.
+        if (!ListeningStats.personalizationEnabled.value) return
         sampled = song
         val length = durationMs.takeIf { it > 0 } ?: song.durationMillis()
-        val sample = intervals.tick(song.videoId, android.os.SystemClock.elapsedRealtime(), length)
+        val sample = intervals.tick(song.videoId, clock(), length)
         if (sample.ms == 0L) return
         ListeningStats.record(enriched(song), sample.ms, sample.play, sample.completed)
         if (++samplesSinceFlush >= FLUSH_EVERY) {
             samplesSinceFlush = 0
             ListeningStats.flush()
         }
+    }
+
+    @Synchronized
+    internal fun stopPersonalization() {
+        intervals.finish(manual = false)
+        sampled = null
+        samplesSinceFlush = 0
+        scope.coroutineContext.cancelChildren()
+        asked.clear()
+        extras.clear()
     }
 
     @Synchronized
@@ -104,9 +121,14 @@ object ListeningRecorder {
         // and asking would be a failed request per play, forever.
         if (song.localUri != null || song.videoId.length != YOUTUBE_ID_LENGTH) return song
         if (asked.add(song.videoId)) {
+            val revision = ListeningStats.personalizationRevision.value
             scope.launch {
-                YtMusicRepository.trackLinks(song.videoId).getOrNull()?.let {
-                    extras[song.videoId] = it
+                if (!ListeningStats.personalizationEnabled.value ||
+                    revision != ListeningStats.personalizationRevision.value) return@launch
+                val links = YtMusicRepository.trackLinks(song.videoId).getOrNull() ?: return@launch
+                synchronized(this@ListeningRecorder) {
+                    if (ListeningStats.personalizationEnabled.value &&
+                        revision == ListeningStats.personalizationRevision.value) extras[song.videoId] = links
                 }
             }
         }
