@@ -1236,10 +1236,10 @@
     <string name="onboarding_title">Miljontals låtar, streama på Naad</string>
     <string name="onboarding_name_prompt">Vad ska vi kalla dig?</string>
     <string name="onboarding_name_hint">Ditt namn</string>
-    <string name="onboarding_name_footer">Vänner ser det här när du Lyssnar tillsammans. Du kan ändra det senare under Inställningar.</string>
+    <string name="onboarding_name_footer">Det här namnet anpassar din hälsning på hemskärmen. Du kan ändra det senare under Inställningar.</string>
     <string name="onboarding_next">Nästa</string>
     <string name="onboarding_connect_title">Anslut ditt YouTube-konto</string>
-    <string name="onboarding_connect_body">Ta med dig ditt bibliotek, spellistor och mixar, och starta en Lyssna tillsammans-fest med vänner.</string>
+    <string name="onboarding_connect_body">Ta med dig ditt bibliotek, spellistor och mixar.</string>
     <string name="onboarding_sign_in_google">Logga in med Google</string>
     <string name="onboarding_skip_sign_in">Hoppa över inloggning</string>
     <string name="onboarding_back">Tillbaka</string>

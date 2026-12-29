@@ -45,7 +45,7 @@ internal fun EditLyrics(song: Song, onEdit: () -> Unit) {
         title = { Text(song.title, maxLines = 2) },
         text = {
             androidx.compose.foundation.layout.Column {
-                TextButton(onClick = { picker.launch(arrayOf("text/*", "application/octet-stream", "application/x-lrc")) }) { Text("Import LRC or text") }
+                TextButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Import LRC or text") }
                 OutlinedTextField(value = draft, onValueChange = {
                     error = it.length > LyricEdits.LIMIT
                     if (!error) draft = it

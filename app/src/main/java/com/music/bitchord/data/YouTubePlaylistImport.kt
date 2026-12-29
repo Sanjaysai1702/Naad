@@ -31,12 +31,14 @@ internal suspend fun importYouTubePlaylist(url: String): LocalPlaylist {
     val id = youtubePlaylistId(url) ?: error("Paste a YouTube or YouTube Music link containing a playlist.")
     val first = YtMusicRepository.browseSongs("VL$id").getOrThrow()
     val songs = first.songs.toMutableList()
+    com.music.bitchord.data.spotify.SpotifyImporter.requireImportTrackLimit(songs.size)
     val seen = HashSet<String>()
     var next = first.continuation
     while (next != null) {
         check(seen.size < 100 && seen.add(next)) { "The playlist could not be read completely." }
         val page = YtMusicRepository.moreSongs(next).getOrThrow()
         songs.addAll(page.songs)
+        com.music.bitchord.data.spotify.SpotifyImporter.requireImportTrackLimit(songs.size)
         next = page.continuation
     }
     check(songs.isNotEmpty()) { "No playable tracks found. Check that the playlist is accessible." }

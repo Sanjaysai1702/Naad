@@ -157,6 +157,7 @@ object JioSaavnService {
             if (page == 1) {
                 title = body.text("title").ifBlank { title }
                 total = body.text("list_count").toIntOrNull()
+                total?.let { com.music.bitchord.data.spotify.SpotifyImporter.requireImportTrackLimit(it) }
             }
             val rows = body["list"] as? JsonArray ?: error("JioSaavn playlist is unavailable.")
             if (rows.isEmpty()) break
@@ -173,6 +174,7 @@ object JioSaavnService {
                     .ifBlank { more?.text("singers").orEmpty().ifBlank { row.text("subtitle") } }
                 tracks += SpotifyImportTrack(song, artist)
             }
+            com.music.bitchord.data.spotify.SpotifyImporter.requireImportTrackLimit(tracks.size)
             if (total?.let { page * pageSize >= it } ?: (rows.size < pageSize)) break
         }
         check(tracks.isNotEmpty()) { "No playable tracks found in this JioSaavn playlist." }

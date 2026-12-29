@@ -22,11 +22,22 @@ object PlaylistCovers {
     private val _revision = MutableStateFlow(0)
     val revision = _revision.asStateFlow()
 
-    internal fun coverFileName(playlistId: String): String {
+    private fun coverHash(playlistId: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(playlistId.toByteArray(Charsets.UTF_8))
-        val hex = digest.joinToString("") { "%02x".format(it) }.take(24)
-        return "$hex.jpg"
+        return digest.joinToString("") { "%02x".format(it) }.take(24)
+    }
+
+    internal fun coverFileName(playlistId: String, stamp: Long? = null): String {
+        val hash = coverHash(playlistId)
+        return if (stamp == null) "$hash.jpg" else "${hash}_$stamp.jpg"
+    }
+
+    private fun matchingCoverFiles(dir: File, playlistId: String): List<File> {
+        val hash = coverHash(playlistId)
+        return dir.listFiles { file ->
+            file.isFile && (file.name == "$hash.jpg" || (file.name.startsWith("${hash}_") && file.name.endsWith(".jpg")))
+        }?.toList().orEmpty()
     }
 
     internal fun coverInSampleSize(width: Int, height: Int, maxPx: Int = MAX_COVER_PX): Int {
@@ -37,9 +48,38 @@ object PlaylistCovers {
         return sample
     }
 
-    internal fun existingCoverFile(dir: File, playlistId: String): File? {
-        val file = File(dir, coverFileName(playlistId))
-        return file.takeIf { it.isFile && it.length() > 0L }
+    internal fun existingCoverFile(dir: File, playlistId: String): File? =
+        matchingCoverFiles(dir, playlistId)
+            .filter { it.length() > 0L }
+            .maxByOrNull { it.name }
+
+    /**
+     * Atomically moves [tempFile] into a fresh versioned name under [dir] and
+     * removes older covers for [playlistId] so Coil always sees a new cache key.
+     */
+    internal fun installCoverFile(
+        dir: File,
+        playlistId: String,
+        tempFile: File,
+        stamp: Long = System.nanoTime(),
+    ): File? {
+        dir.mkdirs()
+        val dest = File(dir, coverFileName(playlistId, stamp))
+        if (dest.exists()) dest.delete()
+        if (!tempFile.renameTo(dest)) return null
+        matchingCoverFiles(dir, playlistId)
+            .filter { it.name != dest.name }
+            .forEach { it.delete() }
+        return dest
+    }
+
+    internal fun clearCoversInDir(dir: File, playlistId: String): Boolean {
+        val files = matchingCoverFiles(dir, playlistId)
+        var removed = false
+        for (file in files) {
+            if (file.delete()) removed = true
+        }
+        return removed
     }
 
     private fun dir(context: Context): File = File(context.applicationContext.filesDir, DIR_NAME)
@@ -68,16 +108,15 @@ object PlaylistCovers {
         }.getOrNull() ?: return false
 
         val target = dir(context).apply { mkdirs() }
-        val dest = File(target, coverFileName(playlistId))
-        val tmp = File(target, "${coverFileName(playlistId)}.tmp")
+        val stamp = System.nanoTime()
+        val tmp = File(target, "${coverFileName(playlistId, stamp)}.tmp")
         var scaled: Bitmap? = null
         return try {
             val bitmap = scaleIfNeeded(decoded, MAX_COVER_PX).also { if (it !== decoded) scaled = it }
             FileOutputStream(tmp).use { out ->
                 if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) return false
             }
-            if (dest.exists()) dest.delete()
-            if (!tmp.renameTo(dest)) return false
+            if (installCoverFile(target, playlistId, tmp, stamp) == null) return false
             _revision.value += 1
             true
         } catch (_: Exception) {
@@ -90,8 +129,7 @@ object PlaylistCovers {
     }
 
     fun clear(context: Context, playlistId: String): Boolean {
-        val file = File(dir(context), coverFileName(playlistId))
-        val removed = if (file.exists()) file.delete() else false
+        val removed = clearCoversInDir(dir(context), playlistId)
         if (removed) _revision.value += 1
         return removed
     }

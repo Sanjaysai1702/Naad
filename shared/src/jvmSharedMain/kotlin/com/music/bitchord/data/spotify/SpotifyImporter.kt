@@ -77,10 +77,12 @@ object SpotifyImporter {
     /** Safety cap for a single playlist import to prevent unbounded searches/memory. */
     const val MAX_IMPORT_TRACKS = 1000
 
+    class ImportTrackLimitException(message: String) : IllegalStateException(message)
+
     /** Rejects playlists above [limit] with a clear message instead of silently truncating. */
     fun requireImportTrackLimit(count: Int, limit: Int = MAX_IMPORT_TRACKS) {
         if (count > limit) {
-            error("Playlist has $count tracks — maximum supported import is $limit.")
+            throw ImportTrackLimitException("Playlist has $count tracks — maximum supported import is $limit.")
         }
     }
 
@@ -157,9 +159,16 @@ object SpotifyImporter {
                     ?.get("session")?.jsonObject
                     ?.get("accessToken")?.jsonPrimitive?.content
                 if (token != null) {
-                    runCatching { fetchRemainingTracks(playlistId, token, tracks.size) }
-                        .getOrNull()
-                        ?.let { tracks.addAll(it) }
+                    val remaining = try {
+                        fetchRemainingTracks(playlistId, token, tracks.size)
+                    } catch (e: ImportTrackLimitException) {
+                        throw e
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    remaining?.let { tracks.addAll(it) }
                 }
             }
 

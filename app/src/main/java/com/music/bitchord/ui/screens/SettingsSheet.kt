@@ -377,6 +377,7 @@ fun SettingsScreen(
     var confirmClearListeningStats by remember { mutableStateOf(false) }
     var confirmResetRecommendations by remember { mutableStateOf(false) }
     val personalizationEnabled by ListeningStats.personalizationEnabled.collectAsStateWithLifecycle()
+    val autoUpdateCheck by AppSettings.autoUpdateCheck.collectAsStateWithLifecycle()
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
@@ -935,7 +936,7 @@ fun SettingsScreen(
                                     R.string.automix_models_downloading,
                                     modelMb,
                                     (model.fraction * 100).toInt(),
-                                ),
+                                ) + " · github.com/kushagrasinghx/BitChord/releases/download/v1.11.1",
                                 stringResource(R.string.cancel),
                             )
                         },
@@ -974,7 +975,8 @@ fun SettingsScreen(
                         title = automixModelTitle,
                         subtitleContent = {
                             SubtitleWithAction(
-                                stringResource(R.string.automix_model_missing),
+                                stringResource(R.string.automix_model_missing) +
+                                    " (${(AutomixModels.missingBytes / 1_000_000).toInt()} MB · github.com/kushagrasinghx/BitChord/releases/download/v1.11.1)",
                                 stringResource(R.string.automix_model_download, (AutomixModels.missingBytes / 1_000_000).toInt()),
                             )
                         },
@@ -1824,6 +1826,29 @@ fun SettingsScreen(
                     title = resetRecsTitle,
                     subtitle = "Clears this profile's taste signals only; Replay and library stay",
                     onClick = { confirmResetRecommendations = true },
+                )
+            }
+            val autoUpdateTitle = "Check for updates on launch"
+            row(autoUpdateTitle, "privacy", "update", "github", "network", "launch") {
+                SettingsRow(
+                    icon = SfIcons.Download,
+                    title = autoUpdateTitle,
+                    subtitle = "Checks GitHub Releases at startup; manual checks still work when off",
+                    trailing = {
+                        IosSwitch(
+                            checked = autoUpdateCheck,
+                            onCheckedChange = AppSettings::setAutoUpdateCheck,
+                        )
+                    },
+                    onClick = { AppSettings.setAutoUpdateCheck(!autoUpdateCheck) },
+                )
+            }
+            val onlineServicesTitle = "Optional online services"
+            row(onlineServicesTitle, "privacy", "consent", "services", "lyrics", "canvas", "scrobble", "discord", "backup", "updates") {
+                SettingsRow(
+                    icon = SfIcons.Dns,
+                    title = onlineServicesTitle,
+                    subtitle = "Synced lyrics sources, animated cover art, genre lookups, scrobbling, Discord, Drive backup, and update checks have separate switches and never affect playback.",
                 )
             }
         }

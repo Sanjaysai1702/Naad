@@ -646,6 +646,9 @@ object AppSettings {
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
 
+    /** Whether to check GitHub releases automatically when the app starts. */
+    val autoUpdateCheck = MutableStateFlow(true)
+
     /**
      * Which language the lyrics translate button translates *into*.
      *
@@ -1319,6 +1322,7 @@ object AppSettings {
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+        autoUpdateCheck.value = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK, true)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
@@ -1956,6 +1960,12 @@ object AppSettings {
     fun selectLyricTrack(id: String) {
         offsetKey = "$KEY_LYRICS_OFFSET_MS:$id"
         lyricsOffsetMs.value = prefs.getInt(offsetKey, prefs.getInt(KEY_LYRICS_OFFSET_MS, 0))
+    }
+
+    fun setAutoUpdateCheck(value: Boolean) {
+        if (autoUpdateCheck.value == value) return
+        autoUpdateCheck.value = value
+        prefs.edit().putBoolean(KEY_AUTO_UPDATE_CHECK, value).apply()
     }
 
     fun setLyricsOffsetMs(value: Int) {
@@ -2806,6 +2816,7 @@ object AppSettings {
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
+    private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_DISABLE_ARTIST_VIDEO = "disable_artist_video"

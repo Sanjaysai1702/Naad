@@ -48,7 +48,7 @@ class PlaylistImportBatchesTest {
     @Test
     fun importTrackLimitRejectsOversizedPlaylists() {
         SpotifyImporter.requireImportTrackLimit(SpotifyImporter.MAX_IMPORT_TRACKS)
-        assertThrows(IllegalStateException::class.java) {
+        assertThrows(SpotifyImporter.ImportTrackLimitException::class.java) {
             SpotifyImporter.requireImportTrackLimit(SpotifyImporter.MAX_IMPORT_TRACKS + 1)
         }
     }

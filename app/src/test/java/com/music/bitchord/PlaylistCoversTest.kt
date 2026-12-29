@@ -42,4 +42,32 @@ class PlaylistCoversTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun replacingCoverUsesDistinctNameAndDeletesOlderVersions() {
+        val dir = createTempDirectory("covers-replace-test").toFile()
+        try {
+            val legacy = File(dir, PlaylistCovers.coverFileName("pl-2"))
+            legacy.writeBytes(byteArrayOf(9, 9))
+            assertEquals(legacy, PlaylistCovers.existingCoverFile(dir, "pl-2"))
+
+            val tmp1 = File(dir, "one.tmp").apply { writeBytes(byteArrayOf(1, 2)) }
+            val first = PlaylistCovers.installCoverFile(dir, "pl-2", tmp1, stamp = 100L)
+            assertTrue(first != null && first.exists())
+            assertTrue(!legacy.exists())
+            assertEquals(first, PlaylistCovers.existingCoverFile(dir, "pl-2"))
+
+            val tmp2 = File(dir, "two.tmp").apply { writeBytes(byteArrayOf(3, 4)) }
+            val second = PlaylistCovers.installCoverFile(dir, "pl-2", tmp2, stamp = 200L)
+            assertTrue(second != null && second.exists())
+            assertNotEquals(first!!.name, second!!.name)
+            assertTrue(!first.exists())
+            assertEquals(second, PlaylistCovers.existingCoverFile(dir, "pl-2"))
+
+            assertTrue(PlaylistCovers.clearCoversInDir(dir, "pl-2"))
+            assertNull(PlaylistCovers.existingCoverFile(dir, "pl-2"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
