@@ -5224,10 +5224,7 @@ class PlaybackService : MediaLibraryService() {
         ) {
             val index = player.currentMediaItemIndex
             reconnectJob = scope.launch {
-                kotlinx.coroutines.withTimeoutOrNull(120_000L) {
-                    AppSettings.meteredConnection.first { it != null }
-                } ?: return@launch
-                delay(500)
+                if (!stableConnection(AppSettings.meteredConnection)) return@launch
                 if (this@PlaybackService.player !== player || player.playerError !== error ||
                     !player.playWhenReady || player.currentMediaItemIndex != index ||
                     player.currentMediaItem != item || AudioCache.isOffline()
@@ -8140,47 +8137,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Buffers as far ahead as a whole track rather than a rolling window.
-     *
-     * Media3's audio default stops loading at 13 buffer segments — around 830kB,
-     * or 40 seconds of a 160kbps stream — and everything past that is fetched
-     * only as playback consumes it. Since the data source writes through to
-     * [AudioCache], how far ahead the player loads is also how much of the
-     * track ends up on disk, and a seek past the buffered part is the one that
-     * has to wait on the network.
-     *
-     * This matters for the track playback *starts* on. Everything after it is
-     * on disk in full before it is reached, read ahead while it was still the
-     * queued track — a first track has had no such chance.
-     *
-     * The byte ceiling is what governs; the duration is set past any song so
-     * that it never becomes the binding constraint.
-     *
-     * Two further departures from the defaults, both about how long the
-     * listener waits for sound:
-     *
-     *  - **Back buffer.** Media3 keeps nothing behind the playhead, so a seek
-     *    *backwards* drops the buffer and reloads, while a seek forwards lands
-     *    in samples already held. Half a minute of history closes that gap for
-     *    the seek people actually make — nudging back a few seconds to catch a
-     *    lyric — and it is deliberately no longer than that. The byte ceiling
-     *    above counts *everything* the player holds, history included, so a
-     *    back buffer wide enough to keep a whole track would spend the entire
-     *    read-ahead budget on audio already heard: past the ceiling, loading
-     *    stops, and since every second played moves a second from the front of
-     *    the buffer to the back, the total never falls again and it never
-     *    restarts. Read-ahead collapses and the track stalls every couple of
-     *    seconds for the rest of its length. Seeking further back than this
-     *    window is a disk read anyway, not a network one — [AudioCache] has
-     *    written every byte already played.
-     *  - **Thresholds to (re)start playback.** The defaults — 2.5s of audio
-     *    before starting, 5s before resuming after a rebuffer — are sized for
-     *    streaming video over a network that might stall again. Here the bytes
-     *    are usually already on disk, so those seconds are spent waiting on a
-     *    buffer that fills instantly and are simply dead air after a seek.
-     *    Resuming is given more room than starting: a stall means the network
-     *    is genuinely struggling, and coming back with a second of audio in
-     *    hand only buys the next stall.
+     * Limit speculative reads on long tracks. Keep enough headroom for temporary network stalls,
+     * and preserve the byte ceiling for high-bitrate audio.
      */
     private fun farBufferingLoadControl() = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
@@ -12043,10 +12001,10 @@ class PlaybackService : MediaLibraryService() {
         /** How long the loop mix waits for a song's synced lyrics before planning on the vocal mask. */
         const val LOOP_MIX_LYRICS_TIMEOUT_MS = 10_000L
 
-        /** Past any song, so the byte ceiling is what stops loading. */
-        const val FAR_BUFFER_MS = 15 * 60 * 1000
+        /** Bound lookahead even on low-bitrate streams. */
+        const val FAR_BUFFER_MS = 90_000
 
-        /** ~6 minutes at 160kbps: a whole track, for all but the longest. */
+        /** Independent byte limit for lossless and other large sources. */
         const val FAR_BUFFER_BYTES = 8 * 1024 * 1024
 
         /**
