@@ -4260,12 +4260,24 @@ internal fun tasteOrder(history: List<RankedSong>, ratings: Map<String, LikeStat
         .map { it to com.music.bitchord.ui.screens.musicLanguageTag(it.song) }
     val language = tagged.mapNotNull { it.second }.groupingBy { it }.eachCount()
         .filterValues { it >= 3 }.maxByOrNull { it.value }?.key
+    val timeMatches = timeOfDayMatches(tagged.map { it.first }, now, java.time.ZoneId.systemDefault())
     return tagged.map { (row, tag) ->
         val points = row.ms.coerceIn(0L, 1800000L) / 30000 + row.plays.coerceIn(0, 10) * 2 +
             (if (ratings[row.song.videoId] == LikeStatus.LIKE) 25 else 0) +
             (if (row.lastPlayedMs > 0 && now - row.lastPlayedMs in 0..604800000L) 8 else 0) +
+            (if (row.song.videoId in timeMatches) 4 else 0) +
             (if (language != null && language == tag) 5 else 0) +
             (if (genres.isNotEmpty() && genresOf(row.song.artist).any { it in genres }) 5 else 0)
         row to points
     }.sortedByDescending { it.second }.map { it.first }
+}
+
+internal fun timeOfDayMatches(rows: List<RankedSong>, now: Long, zone: java.time.ZoneId): Set<String> {
+    if (rows.size < 10) return emptySet()
+    fun period(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).hour / 6
+    val current = period(now)
+    val eligible = rows.filter { it.plays > 0 && it.lastPlayedMs in 1L..now }
+    if (eligible.size < 10) return emptySet()
+    return eligible.filter { period(it.lastPlayedMs) == current }.mapTo(hashSetOf()) { it.song.videoId }
+        .takeIf { it.size >= 3 }.orEmpty()
 }

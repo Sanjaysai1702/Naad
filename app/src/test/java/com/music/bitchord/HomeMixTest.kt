@@ -6,6 +6,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeMixTest {
+    @Test fun dayPartsRequireHistoryAndUseCurrentTimezone() {
+        val rows = (0..9).map { i ->
+            com.music.bitchord.data.stats.RankedSong(Song("id$i","title","artist",null),60000,2,
+                (if(i<5) 7L else 19L)*3600000L)
+        }
+        val utc = java.time.ZoneOffset.UTC
+        val morning = 32L*3600000
+        assertTrue(timeOfDayMatches(rows.take(9), morning, utc).isEmpty())
+        assertEquals(rows.take(5).map { it.song.videoId }.toSet(), timeOfDayMatches(rows, morning, utc))
+        assertEquals(rows.drop(5).map { it.song.videoId }.toSet(), timeOfDayMatches(rows, morning+12*3600000, utc))
+        assertTrue(timeOfDayMatches(rows, morning, java.time.ZoneOffset.ofHours(4)).isEmpty())
+    }
     @Test fun timeLikesAndCapsAffectHomeOnly() {
         val a = com.music.bitchord.data.stats.RankedSong(Song("a","Animal","Artist",null), 30000, 2)
         val b = a.copy(song = a.song.copy(videoId="b", title="Animals"), ms=240000)
