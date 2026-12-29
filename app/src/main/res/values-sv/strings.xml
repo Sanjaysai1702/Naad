@@ -1252,7 +1252,7 @@
     <string name="song_info_unavailable">Inte tillgängligt</string>
     <string name="song_info_error">En del information kunde inte laddas.</string>
     <string name="song_info_retry">Försök igen</string>
-    <!-- Settings: BitChord for Wear OS -->
+    <!-- Settings: Naad for Wear OS -->
     <string name="wear_os_section">Naad för Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Dina klockor</string>
