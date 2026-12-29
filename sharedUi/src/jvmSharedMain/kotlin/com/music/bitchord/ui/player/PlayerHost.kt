@@ -301,6 +301,7 @@ interface PlayerSettingsSource {
     val showQueueHistory: StateFlow<Boolean>
     val hideVolumeBar: StateFlow<Boolean>
     /** Hides the drag handle at the top of the main player. */
+    val doubleTapLike: StateFlow<Boolean>
     val hidePlayerHandle: StateFlow<Boolean>
     /** Hide the device status bar while the player is up. Always false where there is none. */
     val hideStatusBar: StateFlow<Boolean>

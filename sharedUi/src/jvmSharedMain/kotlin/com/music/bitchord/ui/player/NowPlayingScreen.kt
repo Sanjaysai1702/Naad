@@ -1867,6 +1867,33 @@ fun NowPlayingScreen(
             else -> infoTransition.cancelDrag()
         }
     }
+    val tapLikeEnabled by PlayerSettings.doubleTapLike.collectAsStateWithLifecycle()
+    val currentLike by rememberUpdatedState(onToggleLike)
+    val artworkLike = if (tapLikeEnabled && !controlsLocked && !videoMode && !showCast &&
+        !showAudioPipeline && !queueOpen && likeStatus != LikeStatus.LIKE &&
+        (signedIn || song.usesDeviceLikes(signedIn))) Modifier.pointerInput(song.videoId) {
+        var previous = -1L
+        var location = Offset.Zero
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var valid = true
+            do {
+                val event = awaitPointerEvent()
+                val touch = event.changes.singleOrNull()
+                if (touch == null || touch.id != down.id || (touch.position - down.position).getDistance() > viewConfiguration.touchSlop ||
+                    touch.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) valid = false
+            } while (event.changes.any { it.pressed })
+            if (valid && acceptsArtworkLike(previous, down.uptimeMillis,
+                (down.position - location).getDistance(), viewConfiguration.touchSlop,
+                viewConfiguration.doubleTapMinTimeMillis, viewConfiguration.doubleTapTimeoutMillis)) {
+                currentLike()
+                previous = -1L
+            } else {
+                previous = if (valid) down.uptimeMillis else -1L
+                location = down.position
+            }
+        }
+    } else Modifier
     val skipSwipeGesture = Modifier.pointerInput(showAudioPipeline, showCast, panelScrolling, controlsLocked, queueOpen) {
         if (showAudioPipeline || showCast || panelScrolling || queueOpen) return@pointerInput
         var total = 0f
@@ -2485,7 +2512,7 @@ fun NowPlayingScreen(
                             // Let go of on the way to the mini player, whose
                             // cover sits flat in its bar.
                             shadowFraction = dockT,
-                            modifier = artworkModifier
+                            modifier = artworkModifier.then(artworkLike)
                                 .then(
                                     if (dock != null) {
                                         Modifier.onGloballyPositioned { dockFrame.landscapeArt = it }
@@ -4073,6 +4100,7 @@ fun NowPlayingScreen(
                                 // still the artwork as far as a finger is concerned, and
                                 // a band that breathed with the shrink would hand it
                                 // back and forth on every play and pause.
+                                .then(artworkLike)
                                 .onGloballyPositioned { dismissBandTop = it.boundsInRoot().top }
                                 .graphicsLayer {
                                     // The paused shrink and the swipe nudge only make
@@ -4831,3 +4859,6 @@ private suspend fun AwaitPointerEventScope.dragQueueIn(
     onHold(false)
     onSettle(open)
 }
+
+fun acceptsArtworkLike(first: Long, second: Long, distance: Float, slop: Float, minMs: Long, maxMs: Long) =
+    first >= 0 && second - first in minMs..maxMs && distance <= 3 * slop

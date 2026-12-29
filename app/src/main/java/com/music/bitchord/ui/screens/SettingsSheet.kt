@@ -1917,6 +1917,17 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
                 )
             }
+            val doubleTapLike by AppSettings.doubleTapLike.collectAsStateWithLifecycle()
+            val tapTitle = stringResource(R.string.double_tap_like)
+            row(tapTitle, "artwork", "like") {
+                SettingsRow(
+                    icon = SfIcons.DragHandle,
+                    title = tapTitle,
+                    subtitle = stringResource(R.string.double_tap_like_hint),
+                    trailing = { IosSwitch(checked = doubleTapLike, onCheckedChange = AppSettings::setDoubleTapLike) },
+                    onClick = { AppSettings.setDoubleTapLike(!doubleTapLike) },
+                )
+            }
             val hidePlayerHandleTitle = stringResource(R.string.hide_player_handle)
             row(hidePlayerHandleTitle, "handle", "dash", "pill", "grabber", "player") {
                 SettingsRow(

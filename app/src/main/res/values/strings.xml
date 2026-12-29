@@ -436,6 +436,8 @@
     <string name="stop_music_on_close_subtitle">Stops playback when swiped away from recent apps</string>
     <string name="hide_volume_bar">Hide volume bar</string>
     <string name="hide_volume_bar_subtitle">Removes the volume slider from the main player</string>
+    <string name="double_tap_like">Double-tap to like</string>
+    <string name="double_tap_like_hint">Tap the cover twice to like a song. Use the star to unlike it.</string>
     <string name="hide_player_handle">Hide player handle</string>
     <string name="hide_player_handle_subtitle">Removes the dash at the top of the main player</string>
     <string name="hide_status_bar_in_player">Hide status bar in player</string>
