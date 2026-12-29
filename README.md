@@ -8,7 +8,11 @@ The Android app uses package ID `com.naad.app`. See [the security checklist](NAA
 
 ## Download and update Naad
 
-**Already on build 54?** Close and reopen Naad while online. Choose **Update now** in the popup or use **Settings → Check for updates**. Android may ask you to allow installs from Naad. Confirm **Update** in the Android installer. Choose **Update later** to keep listening.
+**Latest version:** **Naad v1.11.57 (Build 57)** — [Release notes](https://github.com/Sanjaysai1702/Naad/releases/tag/v1.11.57-naad.57)
+- **Download (most phones — arm64-v8a):** [Naad-Android-v1.11.57-arm64-v8a.apk](https://github.com/Sanjaysai1702/Naad/releases/download/v1.11.57-naad.57/Naad-Android-v1.11.57-arm64-v8a.apk)
+- **Download (universal, if unsure):** [Naad-Android-v1.11.57.apk](https://github.com/Sanjaysai1702/Naad/releases/download/v1.11.57-naad.57/Naad-Android-v1.11.57.apk)
+
+**Already on Build 54–56?** Close and reopen Naad while online. Choose **Update now** in the popup or use **Settings → Check for updates**. Android may ask you to allow installs from Naad. Confirm **Update** in the Android installer. Choose **Update later** to keep listening.
 
 Keep the existing app installed and leave its data intact. If Android asks you to uninstall, stop and check that you have the official package and matching signature.
 
