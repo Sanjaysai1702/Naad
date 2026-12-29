@@ -9,6 +9,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -99,6 +102,7 @@ object AutomixModels {
 
     /** After a failed fetch, how long an analysis pass waits before trying again on its own. */
     private const val RETRY_AFTER_MS = 2 * 60_000L
+    private const val FREE_SPACE_RESERVE_BYTES = 16L * 1024 * 1024
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
@@ -157,6 +161,18 @@ object AutomixModels {
         }
     }
 
+    /** Cancel an active model download; partial files are removed off the caller thread. */
+    fun cancel() {
+        val active: Job
+        synchronized(lock) {
+            active = job ?: return
+            job = null
+            failedAt = 0L
+            settle()
+        }
+        active.cancel()
+    }
+
     /**
      * Settings' Delete: removes every model (and any half-finished download)
      * to free the space. Refused while a download is running. The caller turns
@@ -210,13 +226,14 @@ object AutomixModels {
         }
     }
 
-    private fun fetchMissing(models: List<Model>) {
+    private suspend fun fetchMissing(models: List<Model>) {
         val missing = models.filterNot(::isPresent)
         val total = missing.sumOf { it.bytes }.toFloat()
         var done = 0L
         _state.value = State.Downloading(0f)
         try {
             for (model in missing) {
+                currentCoroutineContext().ensureActive()
                 fetch(model) { read ->
                     _state.value = State.Downloading(((done + read) / total).coerceIn(0f, 1f))
                 }
@@ -225,16 +242,25 @@ object AutomixModels {
             synchronized(lock) { failedAt = 0L }
             settle()
             Log.i(TAG, "Models ready: ${missing.joinToString { it.fileName }}")
+        } catch (e: CancellationException) {
+            deleteFiles(missing.filterNot(::isPresent))
+            settle()
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Model download failed", e)
+            deleteFiles(missing.filterNot(::isPresent))
             synchronized(lock) { failedAt = SystemClock.elapsedRealtime() }
             _state.value = State.Failed
         }
     }
 
-    private fun fetch(model: Model, progress: (Long) -> Unit) {
+    private suspend fun fetch(model: Model, progress: (Long) -> Unit) {
         val target = fileFor(model) ?: return
-        val part = File(target.parentFile, "${model.fileName}.part")
+        val dir = target.parentFile
+        if (dir != null && dir.usableSpace > 0L && dir.usableSpace < model.bytes + FREE_SPACE_RESERVE_BYTES) {
+            throw IOException("Not enough free storage for ${model.fileName}")
+        }
+        val part = File(dir, "${model.fileName}.part")
         val url = RELEASE_URL + model.fileName
         val request = Request.Builder().url(url).build()
         Log.i(TAG, "Fetching $url")
@@ -248,6 +274,7 @@ object AutomixModels {
                     val buffer = ByteArray(64 * 1024)
                     var lastReport = 0L
                     while (true) {
+                        currentCoroutineContext().ensureActive()
                         val n = input.read(buffer)
                         if (n < 0) break
                         output.write(buffer, 0, n)

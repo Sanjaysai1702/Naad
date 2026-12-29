@@ -79,6 +79,8 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun LyricsSourcesDialog(
+    song: com.music.bitchord.data.model.Song?,
+    onEdit: () -> Unit,
     hazeState: HazeState,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -189,6 +191,9 @@ fun LyricsSourcesDialog(
                 onClick = AppSettings::resetLyricsSourceSettings,
             )
             AlertRule()
+            if (song != null) androidx.compose.runtime.key(song.videoId) {
+                EditLyrics(song, onEdit)
+            }
             AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = onDismiss)
         }
     }

@@ -112,6 +112,9 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     /** The last thermal status the system reported; see [overheated]. */
     @Volatile private var thermalStatus = 0
 
+    @Volatile private var thermalPowerManager: PowerManager? = null
+    @Volatile private var thermalListener: Any? = null
+
     /**
      * Registered on first use rather than at construction, for the reason
      * [resolver] gives: there is no base context to ask for a service yet.
@@ -120,7 +123,10 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             context.getSystemService(PowerManager::class.java)?.let { power ->
                 noteThermal(power.currentThermalStatus)
-                power.addThermalStatusListener(Runnable::run) { noteThermal(it) }
+                val listener = PowerManager.OnThermalStatusChangedListener { noteThermal(it) }
+                power.addThermalStatusListener(Runnable::run, listener)
+                thermalPowerManager = power
+                thermalListener = listener
             }
         }
     }
@@ -1551,6 +1557,15 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     }
 
     fun release() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val power = thermalPowerManager
+            val listener = thermalListener as? PowerManager.OnThermalStatusChangedListener
+            if (power != null && listener != null) {
+                runCatching { power.removeThermalStatusListener(listener) }
+            }
+            thermalPowerManager = null
+            thermalListener = null
+        }
         executor.shutdownNow()
         sourceResolutionScope.cancel()
         sourceAnalysisUris.clear()

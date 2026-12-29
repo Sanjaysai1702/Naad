@@ -826,7 +826,8 @@ class PlaybackService : MediaLibraryService() {
     private val loudnessB = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
     private val karaokeA = KaraokeProcessor()
     private val karaokeB = KaraokeProcessor()
-    private val karaokeMasks by lazy { KaraokeMasks(this) }
+    private val karaokeMasksDelegate = lazy { KaraokeMasks(this) }
+    private val karaokeMasks by karaokeMasksDelegate
     private var karaokeTrack: TrackMasks? = null
     private var karaokeSilentTicks = 0
     private var loudnessRetryJob: Job? = null
@@ -9369,6 +9370,7 @@ class PlaybackService : MediaLibraryService() {
         serviceLyrics = null
         cancelPrefetch()
         trackAnalyzer.release()
+        if (karaokeMasksDelegate.isInitialized()) karaokeMasks.stop()
         loudnessRetryJob?.cancel()
         // The YouTube Music history entry for whatever was playing, closed out
         // on the same terms as the ListenBrainz submit below: a swipe-away never

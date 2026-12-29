@@ -59,6 +59,7 @@ object OfflinePlaylists {
     private const val KEY_PLAYLISTS = "playlists_json"
 
     private lateinit var prefs: SharedPreferences
+    private var appContext: Context? = null
     private val lock = Any()
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -84,6 +85,7 @@ object OfflinePlaylists {
 
     fun init(context: Context, likedTitle: String) {
         if (this::prefs.isInitialized) return
+        appContext = context.applicationContext
         this.likedTitle = likedTitle
         prefs = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val loaded = load()
@@ -184,7 +186,11 @@ object OfflinePlaylists {
     }
 
     fun prune() = synchronized(lock) {
-        if (_deleted.value.any { !canRestorePlaylist(it.deletedAt) }) publish(_playlists.value + _deleted.value)
+        val expired = _deleted.value.filter { !canRestorePlaylist(it.deletedAt) }
+        if (expired.isNotEmpty()) {
+            appContext?.let { ctx -> expired.forEach { PlaylistCovers.clear(ctx, it.browseId) } }
+            publish(_playlists.value + _deleted.value)
+        }
     }
 
     private inline fun mutate(change: (List<OfflinePlaylist>) -> List<OfflinePlaylist>) {

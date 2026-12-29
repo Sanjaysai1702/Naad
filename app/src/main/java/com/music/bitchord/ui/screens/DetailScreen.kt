@@ -955,10 +955,16 @@ private fun ReleaseHeader(
     // the first one speaks for the whole page, the same source the rows'
     // own long-press "Open artist" already reads from.
     val artist = songs.firstOrNull()
-    var artFailed by remember(page.thumbnailUrl) { mutableStateOf(false) }
+    val coverRevision by com.music.bitchord.data.PlaylistCovers.revision.collectAsStateWithLifecycle()
+    val coverContext = androidx.compose.ui.platform.LocalContext.current
+    val displayThumbnail = remember(page.browseId, page.type, page.thumbnailUrl, coverRevision) {
+        if (page.type == BrowseType.PLAYLIST) com.music.bitchord.data.PlaylistCovers.coverUri(coverContext, page.browseId) ?: page.thumbnailUrl
+        else page.thumbnailUrl
+    }
+    var artFailed by remember(displayThumbnail) { mutableStateOf(false) }
     // A placeholder is a sleeve or it is nothing, as on the player: blown out
     // to the page's width it would only tint the top of the screen.
-    val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
+    val bleed = fullBleed && displayThumbnail != null && !artFailed
 
     Column(
         modifier = Modifier
@@ -983,7 +989,7 @@ private fun ReleaseHeader(
             ) {
                 var canvasCover by remember(canvas) { mutableStateOf(0f) }
                 AsyncImage(
-                    model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                    model = displayThumbnail.artworkAt(HEADER_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     onState = { artFailed = it is AsyncImagePainter.State.Error },
@@ -1039,7 +1045,7 @@ private fun ReleaseHeader(
             // placeholder sleeve rather than an empty square. Not shown while a
             // real one is still on its way, so a loading cover doesn't flash
             // a glyph first.
-            if (page.thumbnailUrl == null || artFailed) {
+            if (displayThumbnail == null || artFailed) {
                 CoverPlaceholder(
                     icon = page.placeholderIcon(),
                     base = palette.elevated,
@@ -1048,7 +1054,7 @@ private fun ReleaseHeader(
                 )
             }
             AsyncImage(
-                model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                model = displayThumbnail.artworkAt(HEADER_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onState = { artFailed = it is AsyncImagePainter.State.Error },

@@ -168,7 +168,10 @@ import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PlayerTheme
+import com.music.bitchord.data.settings.SearchHistory
 import com.music.bitchord.data.stats.Backup
+import com.music.bitchord.data.stats.HomeHistory
+import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
@@ -370,6 +373,10 @@ fun SettingsScreen(
     var importStatus by remember { mutableStateOf<String?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
+    var confirmClearSearchHistory by remember { mutableStateOf(false) }
+    var confirmClearListeningStats by remember { mutableStateOf(false) }
+    var confirmResetRecommendations by remember { mutableStateOf(false) }
+    val personalizationEnabled by ListeningStats.personalizationEnabled.collectAsStateWithLifecycle()
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
@@ -921,11 +928,18 @@ fun SettingsScreen(
                     is AutomixModels.State.Downloading -> SettingsRow(
                         icon = SfIcons.Download,
                         title = automixModelTitle,
-                        subtitle = stringResource(
-                            R.string.automix_models_downloading,
-                            modelMb,
-                            (model.fraction * 100).toInt(),
-                        ),
+                        subtitleContent = {
+                            SubtitleWithAction(
+                                stringResource(
+                                    R.string.automix_models_downloading,
+                                    modelMb,
+                                    (model.fraction * 100).toInt(),
+                                ),
+                                stringResource(R.string.cancel),
+                            )
+                        },
+                        onClick = AutomixModels::cancel,
+                        trailing = {},
                     )
                     // The action sits under the description rather than on the
                     // right, where it squeezed the title and the text.
@@ -1769,6 +1783,48 @@ fun SettingsScreen(
                     },
                 )
             }
+            val privacyTitle = "On-device history & recommendations"
+            row(privacyTitle, "privacy", "consent", "personalization", "history", "data") {
+                SettingsRow(
+                    icon = SfIcons.History,
+                    title = privacyTitle,
+                    subtitle = "Record listening locally for Replay and recommendations. Playback works when off.",
+                    trailing = {
+                        IosSwitch(
+                            checked = personalizationEnabled,
+                            onCheckedChange = ListeningStats::setPersonalizationEnabled,
+                        )
+                    },
+                    onClick = { ListeningStats.setPersonalizationEnabled(!personalizationEnabled) },
+                )
+            }
+            val clearSearchTitle = "Clear search history"
+            row(clearSearchTitle, "privacy", "search", "history", "delete", "clear") {
+                SettingsRow(
+                    icon = SfIcons.DeleteSweep,
+                    title = clearSearchTitle,
+                    subtitle = "Deletes saved searches only; playlists and downloads stay",
+                    onClick = { confirmClearSearchHistory = true },
+                )
+            }
+            val clearStatsTitle = "Clear listening history & Replay"
+            row(clearStatsTitle, "privacy", "listening", "history", "replay", "stats", "delete", "clear") {
+                SettingsRow(
+                    icon = SfIcons.DeleteSweep,
+                    title = clearStatsTitle,
+                    subtitle = "Deletes on-device Replay stats only; playlists and downloads stay",
+                    onClick = { confirmClearListeningStats = true },
+                )
+            }
+            val resetRecsTitle = "Reset recommendations"
+            row(resetRecsTitle, "privacy", "recommendations", "taste", "reset", "clear") {
+                SettingsRow(
+                    icon = SfIcons.DeleteSweep,
+                    title = resetRecsTitle,
+                    subtitle = "Clears this profile's taste signals only; Replay and library stay",
+                    onClick = { confirmResetRecommendations = true },
+                )
+            }
         }
 
         // Only in a build that carries the watch app — see app/build.gradle.kts.
@@ -2167,6 +2223,73 @@ fun SettingsScreen(
     }
 
     // Everything in the Cached songs folder goes with it, so say so first.
+    if (confirmClearSearchHistory) {
+        AlertDialog(
+            onDismissRequest = { confirmClearSearchHistory = false },
+            title = { Text("Clear search history?") },
+            text = { Text("Removes recent and add-on searches on this device. Your playlists, downloads, Replay stats, and profile are unaffected.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearSearchHistory = false
+                    SearchHistory.clear()
+                    SearchHistory.clearAddonQueries()
+                    Toast.makeText(context, "Search history cleared", Toast.LENGTH_SHORT).show()
+                }) {
+                    Text(stringResource(R.string.clear))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearSearchHistory = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (confirmClearListeningStats) {
+        AlertDialog(
+            onDismissRequest = { confirmClearListeningStats = false },
+            title = { Text("Clear listening history & Replay?") },
+            text = { Text("Deletes all on-device Replay monthly buckets on this device. Your playlists, downloads, search history, and profile are unaffected.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearListeningStats = false
+                    ListeningStats.clearAll()
+                    Toast.makeText(context, "Listening history cleared", Toast.LENGTH_SHORT).show()
+                }) {
+                    Text(stringResource(R.string.clear))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearListeningStats = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (confirmResetRecommendations) {
+        AlertDialog(
+            onDismissRequest = { confirmResetRecommendations = false },
+            title = { Text("Reset recommendations?") },
+            text = { Text("Clears local recommendation signals for the active profile only. Your other profiles, Replay stats, playlists, and downloads are unaffected.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmResetRecommendations = false
+                    HomeHistory.resetActive()
+                    Toast.makeText(context, "Recommendations reset", Toast.LENGTH_SHORT).show()
+                }) {
+                    Text(stringResource(R.string.clear))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmResetRecommendations = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     if (confirmClearSongCache) {
         AlertDialog(
             onDismissRequest = { confirmClearSongCache = false },

@@ -1297,12 +1297,13 @@ private fun BitChordApp(
     // Keyed on the lyric settings too, so turning a source on or off, reordering
     // them or changing the syllable preference applies to the track already
     // playing rather than only the next one.
+    var editsRevision by remember { mutableStateOf(0) }
     val syncedLyricsEnabled by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
     LaunchedEffect(
-        player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
+        player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources, editsRevision,
         lyricsSourceOrder, prioritizeSyllableSync,
     ) {
         player.song?.let {
@@ -5967,6 +5968,8 @@ private fun BitChordApp(
         if (showLyricsSources) {
             BackHandler { showLyricsSources = false }
             LyricsSourcesDialog(
+                song = player.song,
+                onEdit = { viewModel.invalidateCustomLyrics(); editsRevision++ },
                 hazeState = hazeState,
                 onDismiss = { showLyricsSources = false },
             )

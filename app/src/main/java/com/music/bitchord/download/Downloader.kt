@@ -191,8 +191,8 @@ object Downloader {
             while (true) {
                 coroutineContext.ensureActive()
                 val read = source.read(buffer)
-                com.music.bitchord.data.MonthlyAudio.downloaded(read.toLong())
                 if (read == -1) break
+                com.music.bitchord.data.MonthlyAudio.downloaded(read.toLong())
                 sink.write(buffer, 0, read)
                 written += read
                 if (total != null) onProgress(written, total)

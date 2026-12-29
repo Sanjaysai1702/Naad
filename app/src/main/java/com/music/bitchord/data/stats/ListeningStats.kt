@@ -3,6 +3,7 @@ package com.music.bitchord.data.stats
 import android.content.Context
 import android.util.Log
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.ui.screens.musicLanguageTag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -111,6 +112,9 @@ object ListeningStats {
 
     fun init(context: Context) {
         directory = File(context.filesDir, DIRECTORY)
+        privacyPrefs = context.getSharedPreferences(PRIVACY_PREFS, Context.MODE_PRIVATE).also {
+            _personalizationEnabled.value = it.getBoolean(KEY_PERSONALIZATION_ENABLED, true)
+        }
         HomeHistory.init(context)
         // Other devices' months, added in by [summary]; see PeerListening.
         PeerListening.init(context)
@@ -138,6 +142,7 @@ object ListeningStats {
         if (!ready) return
         if (playedMs <= 0 && !countsAsPlay && !skipped) return
         if (song.videoId.isBlank()) return
+        if (!_personalizationEnabled.value) return
         if (!song.isPodcast) HomeHistory.record(song.videoId, playedMs, countsAsPlay, skipped, completed)
         val now = System.currentTimeMillis()
         val at = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
@@ -470,6 +475,26 @@ object ListeningStats {
     /** Bumped by [peersChanged], for a page that should redraw when it does. */
     val peerRevision: StateFlow<Int> = _peerRevision.asStateFlow()
 
+    private val _personalizationEnabled = MutableStateFlow(true)
+    val personalizationEnabled: StateFlow<Boolean> = _personalizationEnabled.asStateFlow()
+    private var privacyPrefs: android.content.SharedPreferences? = null
+
+    fun setPersonalizationEnabled(enabled: Boolean) {
+        _personalizationEnabled.value = enabled
+        privacyPrefs?.edit()?.putBoolean(KEY_PERSONALIZATION_ENABLED, enabled)?.apply()
+    }
+
+    fun clearAll() {
+        if (!ready) return
+        synchronized(lock) {
+            open = null
+            dirty = false
+            directory.listFiles()?.forEach { it.delete() }
+            version++
+            cached = null
+        }
+    }
+
     private fun read(key: String): StoredBucket? {
         val file = File(directory, "$key.json")
         if (!file.exists()) return null
@@ -652,6 +677,7 @@ object ListeningStats {
                 albums.merge(key, entry.copy()) { a, b -> a.also { it.absorb(b) } }
             }
             repeat(24) { hours[it] += bucket.hours.getOrElse(it) { 0L } }
+            addDaySubs(bucket)
             bucket.days.forEach { (day, ms) ->
                 val date = "${bucket.month}-%02d".format(day)
                 days[date] = (days[date] ?: 0L) + ms
@@ -853,6 +879,9 @@ object ListeningStats {
                 distinctArtists = rankedArtists.size,
                 distinctAlbums = rankedAlbums.size,
                 since = earliest,
+                languages = languageReport(rankedSongs),
+                streaks = computeListeningStreaks(days, today),
+                dailyTrends = computeDailyTrends(days, trackDays),
             )
         }
     }
@@ -911,15 +940,20 @@ object ListeningStats {
      */
     internal fun foldAlbumsByTitle(albums: Collection<NameEntry>): List<NameEntry> {
         val folded = LinkedHashMap<String, NameEntry>()
+        val byId = HashMap<String, String>()
         albums
-            .sortedWith(compareByDescending<NameEntry> { it.id != null }.thenByDescending { it.ms })
+            .sortedWith(compareByDescending<NameEntry> { !it.id.isNullOrBlank() }.thenByDescending { it.ms })
             .forEach { entry ->
-                val key = albumKey(entry.name, entry.sub.orEmpty())
+                val idKey = entry.id?.trim()?.takeIf { it.isNotEmpty() }
+                val titleKey = albumKey(entry.name, entry.sub.orEmpty())
+                val key = idKey?.let { byId[it] } ?: titleKey
                 val existing = folded[key]
                 if (existing == null) {
                     folded[key] = entry.copy(days = entry.days.mapValuesTo(mutableMapOf()) { it.value.copy() })
+                    if (idKey != null) byId[idKey] = key
                 } else {
                     existing.absorb(entry)
+                    if (idKey != null && idKey !in byId) byId[idKey] = key
                 }
             }
         return folded.values.toList()
@@ -973,6 +1007,8 @@ object ListeningStats {
 
     private const val TAG = "BitChordListening"
     private const val DIRECTORY = "listening"
+    private const val PRIVACY_PREFS = "naad_privacy"
+    private const val KEY_PERSONALIZATION_ENABLED = "personalization_enabled"
 
     /** How far down the artist chart a page opening will send lookups for. */
     private const val ARTISTS_TO_RESOLVE = 15
@@ -1268,6 +1304,9 @@ data class ReplaySummary(
     val distinctAlbums: Int,
     /** The earliest month with anything in it, `YYYY-MM`. */
     val since: String?,
+    val languages: List<RankedEntry> = emptyList(),
+    val streaks: ListeningStreaks = ListeningStreaks(0, 0, 0),
+    val dailyTrends: List<DailyTrend> = emptyList(),
 ) {
     val minutes: Long get() = totalMs / 60_000
     val hours: Long get() = totalMs / 3_600_000
@@ -1343,6 +1382,14 @@ internal object HomeHistory {
 
     @Synchronized fun flush() = save()
 
+    @Synchronized fun resetActive() {
+        if (!::auth.isInitialized) return
+        val account = auth.activeAccountId
+        val profile = auth.activeProfileId
+        val identity = if (account != null && profile != null) "$account:$profile" else null
+        reset(identity)
+    }
+
     @Synchronized fun reset(identity: String?) {
         val key = identity?.let { "user:$it" } ?: "guest"
         if (owner == key) { entries.clear(); pending = 0 }
@@ -1354,6 +1401,102 @@ internal object HomeHistory {
         return entries.mapValues { it.value.copyOf() }
     }
 }
+
+/** Consecutive local-day listening streaks derived from day totals. */
+data class ListeningStreaks(
+    val currentDays: Int,
+    val longestDays: Int,
+    val qualifyingDays: Int,
+)
+
+/** Compact on-device daily rollup reconciling with weekly/monthly totals. */
+data class DailyTrend(
+    val date: String,
+    val ms: Long,
+    val plays: Int,
+)
+
+internal const val STREAK_QUALIFYING_MS = 60_000L
+
+internal fun languageReport(
+    songs: List<RankedSong>,
+    unknownLabel: String = "Unknown",
+): List<RankedEntry> {
+    val totals = LinkedHashMap<String, Pair<Long, Int>>()
+    songs.forEach { ranked ->
+        if (ranked.song.isPodcast) return@forEach
+        val label = musicLanguageTag(ranked.song)?.trim()?.takeIf { it.isNotEmpty() } ?: unknownLabel
+        val current = totals[label] ?: (0L to 0)
+        totals[label] = (current.first + ranked.ms) to (current.second + ranked.plays)
+    }
+    return totals.entries
+        .sortedWith(
+            compareByDescending<Map.Entry<String, Pair<Long, Int>>> { it.value.first }
+                .thenByDescending { it.value.second }
+                .thenBy { it.key.lowercase(Locale.ROOT) },
+        )
+        .map { (title, msPlays) ->
+            RankedEntry(
+                title = title,
+                subtitle = null,
+                artworkUrl = null,
+                browseId = null,
+                ms = msPlays.first,
+                plays = msPlays.second,
+            )
+        }
+}
+
+internal fun computeListeningStreaks(
+    dayMs: Map<String, Long>,
+    today: LocalDate,
+    qualifyingMs: Long = STREAK_QUALIFYING_MS,
+): ListeningStreaks {
+    val qualifying = dayMs.entries.mapNotNull { (raw, ms) ->
+        if (ms < qualifyingMs) return@mapNotNull null
+        val date = runCatching { LocalDate.parse(raw) }.getOrNull() ?: return@mapNotNull null
+        if (date > today) null else date
+    }.toSortedSet()
+    if (qualifying.isEmpty()) return ListeningStreaks(0, 0, 0)
+
+    var longest = 0
+    var run = 0
+    var prev: LocalDate? = null
+    qualifying.forEach { date ->
+        run = if (prev != null && prev!!.plusDays(1) == date) run + 1 else 1
+        if (run > longest) longest = run
+        prev = date
+    }
+
+    val anchor = when {
+        today in qualifying -> today
+        today.minusDays(1) in qualifying -> today.minusDays(1)
+        else -> null
+    }
+    var current = 0
+    if (anchor != null) {
+        var cursor = anchor
+        while (cursor in qualifying) {
+            current++
+            cursor = cursor.minusDays(1)
+        }
+    }
+    return ListeningStreaks(currentDays = current, longestDays = longest, qualifyingDays = qualifying.size)
+}
+
+internal fun computeDailyTrends(
+    days: Map<String, Long>,
+    trackDays: Map<String, DayStats>,
+): List<DailyTrend> =
+    (days.keys + trackDays.keys)
+        .mapNotNull { key -> runCatching { LocalDate.parse(key) to key }.getOrNull() }
+        .distinctBy { it.first }
+        .sortedBy { it.first }
+        .mapNotNull { (_, key) ->
+            val ms = days[key] ?: trackDays[key]?.ms ?: 0L
+            val plays = trackDays[key]?.plays ?: 0
+            if (ms <= 0L && plays <= 0) null else DailyTrend(date = key, ms = ms, plays = plays)
+        }
 
 internal fun profileSongs(songs: List<RankedSong>, records: Map<String, LongArray>): List<RankedSong> =
     songs.mapNotNull { row ->

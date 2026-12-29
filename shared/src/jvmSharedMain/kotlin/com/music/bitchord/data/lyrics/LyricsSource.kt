@@ -107,6 +107,12 @@ enum class LyricsSource(
         detail = "Plain text fallback, massive web catalogue",
         wordSynced = false,
     ),
+    CUSTOM(
+        label = "Custom",
+        detail = "User-edited or imported lyrics on this device",
+        wordSynced = true,
+        hidden = true,
+    ),
     ;
 
     companion object {

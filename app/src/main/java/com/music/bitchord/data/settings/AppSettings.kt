@@ -1952,11 +1952,17 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
     }
 
+    @Volatile private var offsetKey = KEY_LYRICS_OFFSET_MS
+    fun selectLyricTrack(id: String) {
+        offsetKey = "$KEY_LYRICS_OFFSET_MS:$id"
+        lyricsOffsetMs.value = prefs.getInt(offsetKey, prefs.getInt(KEY_LYRICS_OFFSET_MS, 0))
+    }
+
     fun setLyricsOffsetMs(value: Int) {
         val normalized = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         if (lyricsOffsetMs.value == normalized) return
         lyricsOffsetMs.value = normalized
-        prefs.edit().putInt(KEY_LYRICS_OFFSET_MS, normalized).apply()
+        prefs.edit().putInt(offsetKey, normalized).apply()
     }
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */

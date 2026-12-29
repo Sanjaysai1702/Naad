@@ -149,9 +149,16 @@ fun SpotifyImportAlert(
             try {
                 val (name, tracks) = if (saavnToken != null) JioSaavnService.fetchPlaylistTracks(saavnToken)
                 else SpotifyImporter.fetchPlaylistTracks(checkNotNull(id))
-                val songs = SpotifyImporter.resolveToSongs(tracks, effectiveLanguage) { done, total ->
-                    status = context.getString(R.string.spotify_import_matching, done, total)
-                }
+                SpotifyImporter.requireImportTrackLimit(tracks.size)
+                val songs = SpotifyImporter.resolveToSongs(
+                    tracks = tracks,
+                    language = effectiveLanguage,
+                    onProgress = { _, _ -> },
+                    onDetail = { done, total, matched, missing ->
+                        status = context.getString(R.string.spotify_import_matching, done, total) +
+                            " ($matched found, $missing missing)"
+                    },
+                )
                 if (tracks.isEmpty()) error(context.getString(R.string.spotify_import_none))
                 review = name to tracks.mapIndexed { index, track ->
                     PlaylistMatch(track.title, track.artist, songs[index])

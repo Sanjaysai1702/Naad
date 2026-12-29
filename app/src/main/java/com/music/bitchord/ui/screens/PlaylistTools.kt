@@ -1,6 +1,8 @@
 package com.music.bitchord.ui.screens
 
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.PlaylistCovers
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
@@ -24,6 +27,7 @@ import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.rankSearchRows
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal data class PlaylistMatch(val title: String, val artist: String, val song: Song?)
@@ -44,17 +48,60 @@ internal fun PlaylistTools(id: String, songs: List<Song>) {
     val all = local?.songs ?: device.firstOrNull { it.browseId == id }?.songs ?: songs
     var edit by remember(id) { mutableStateOf<LocalPlaylist?>(null) }
     var checking by remember(id) { mutableStateOf(false) }
+    var coverOpen by remember(id) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         if (all.isNotEmpty()) TextButton(onClick = { checking = true }) { Text("Offline status") }
+        TextButton(onClick = { coverOpen = true }) { Text("Cover") }
         if (local != null) TextButton(onClick = { edit = local }) { Text("Repair playlist") }
     }
     if (checking) OfflineStatus(all) { checking = false }
+    if (coverOpen) PlaylistCoverDialog(id) { coverOpen = false }
     edit?.let { snapshot ->
         val rows = remember(snapshot) { snapshot.songs.map { PlaylistMatch(it.title, it.artist, it) } }
         PlaylistEditor(rows, { edit = null }) {
             LocalPlaylistStore.applyEdits(snapshot, it).also { saved -> if (saved) edit = null }
         }
     }
+}
+
+@Composable
+private fun PlaylistCoverDialog(playlistId: String, close: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val revision by PlaylistCovers.revision.collectAsStateWithLifecycle()
+    val hasCover = remember(playlistId, revision) { PlaylistCovers.coverFile(context, playlistId) != null }
+    var message by remember { mutableStateOf<String?>(null) }
+    var working by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        working = true
+        message = null
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { PlaylistCovers.save(context, playlistId, uri) }
+            working = false
+            message = if (saved) "Custom cover saved on this device." else "Could not read that image. Try another photo."
+        }
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Playlist cover") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    message ?: if (hasCover) "Custom cover saved on this device." else "Using default playlist cover.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(enabled = !working, onClick = { picker.launch("image/*") }) { Text("Choose image") }
+                if (hasCover) {
+                    TextButton(enabled = !working, onClick = {
+                        PlaylistCovers.clear(context, playlistId)
+                        message = "Reset to default cover."
+                    }) { Text("Reset cover") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text("Done") } },
+    )
 }
 
 @Composable

@@ -400,6 +400,19 @@ fun ReplaySummary.genreRows(limit: Int): List<ReplayRow> =
         )
     }
 
+fun ReplaySummary.languageRows(limit: Int): List<ReplayRow> =
+    languages.take(limit).mapIndexed { index, entry ->
+        ReplayRow(
+            key = entry.title,
+            rank = index + 1,
+            title = entry.title,
+            subtitle = null,
+            artworkUrl = null,
+            ms = entry.ms,
+            plays = entry.plays,
+        )
+    }
+
 /** One of the Replay headline cards shown on Library and inside Replay. */
 data class ReplayHeroCard(
     val label: String,

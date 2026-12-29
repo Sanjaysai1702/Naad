@@ -386,6 +386,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * is on disk — and one that fails outright with the connection off, which
      * is what made a downloaded song show nothing offline.
      */
+    fun invalidateCustomLyrics() { lyricsFor = null }
+
     fun loadLyrics(
         videoId: String,
         title: String,
@@ -394,6 +396,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         album: String? = null,
         localUri: String? = null,
     ) {
+        AppSettings.selectLyricTrack(videoId)
+        val custom = com.music.bitchord.data.lyrics.LyricEdits.read(getApplication(), videoId)
         val sources = if (AppSettings.syncedLyrics.value) {
             AppSettings.lyricsSources.value
         } else {
@@ -410,7 +414,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // dropped as a duplicate, and leave the track marked as being looked up
         // by nobody — which is what left a paused track loading for ever, since
         // pausing is when the duration is most likely to arrive a frame late.
-        if (localUri == null && durationMs <= 0L) return
+        if (custom == null && localUri == null && durationMs <= 0L) return
         lyricsFor = key
         lyricsGeneration += 1
         val generation = lyricsGeneration
@@ -424,6 +428,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lyrics.value = null
         _lyricsSource.value = null
         lyricsJob?.cancel()
+        if (custom != null && AppSettings.syncedLyrics.value) {
+            _lyrics.value = com.music.bitchord.data.lyrics.LyricEdits.parse(custom)
+            _lyricsSource.value = LyricsSource.CUSTOM
+            _lyricsChecked.value = true
+            return
+        }
         if (sources.isEmpty()) {
             // Switched off, or every source unticked. Nothing to look up, and
             // nothing to say about it — the player drops the lyric strip
@@ -1243,15 +1253,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     videoIds = batches.firstOrNull().orEmpty(),
                 ).fold(
                     onSuccess = { playlistId ->
-                        batches.drop(1).forEach { chunk ->
-                            YtMusicRepository.addToPlaylist(playlistId, chunk)
+                        val batchResult = runPlaylistImportBatches(
+                            videoIds = batches.drop(1).flatten(),
+                        ) { chunk ->
+                            YtMusicRepository.addToPlaylist(playlistId, chunk).isSuccess
                         }
+                        if (batchResult.failedBatchIndex != null) {
+                            com.music.bitchord.data.DebugLog.w(
+                                "BitChord",
+                                "playlist import stopped at batch ${batchResult.failedBatchIndex + 1}/${batchResult.totalBatches} for $playlistId",
+                            )
+                        }
+                        val addedCount = (batches.firstOrNull()?.size ?: 0) + batchResult.sentTracks
                         setPlaylistOwned("VL$playlistId", true)
                         libraryStale = true
                         val created = UserPlaylist(
                             playlistId = playlistId,
                             title = name,
-                            subtitle = "${batches.sumOf { it.size }} songs",
+                            subtitle = "$addedCount songs",
                             thumbnailUrl = null,
                         )
                         _playlists.value = listOf(created) +
@@ -3259,8 +3278,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 YtMusicRepository.radio(videoId).getOrNull()
             }
             if (picks.isEmpty()) return@launch
-            _detailStack.value = _detailStack.value.map {
-                if (it.browseId == browseId && it.suggestedSongs.isEmpty()) it.copy(suggestedSongs = picks) else it
+            _detailStack.value = _detailStack.value.map { current ->
+                if (current.browseId != browseId || current.suggestedSongs.isNotEmpty()) return@map current
+                val existingIds = (current.songs as? UiState.Success)?.data?.mapTo(HashSet()) { it.videoId }.orEmpty()
+                val fresh = picks.filterNot { it.videoId in existingIds }
+                if (fresh.isEmpty()) current else current.copy(suggestedSongs = fresh)
             }
         }
     }
@@ -4192,6 +4214,34 @@ internal fun lyricsLookupKey(
  */
 internal fun playlistImportBatches(videoIds: List<String>): List<List<String>> =
     videoIds.distinct().chunked(50)
+
+internal data class PlaylistImportBatchResult(
+    val sentTracks: Int,
+    val failedBatchIndex: Int?,
+    val totalBatches: Int,
+)
+
+/**
+ * Sends deduplicated batches of up to 50 tracks starting at [startBatch],
+ * stopping on the first failure so callers can report counts and resume safely.
+ */
+internal suspend fun runPlaylistImportBatches(
+    videoIds: List<String>,
+    startBatch: Int = 0,
+    send: suspend (List<String>) -> Boolean,
+): PlaylistImportBatchResult {
+    val batches = playlistImportBatches(videoIds)
+    val begin = startBatch.coerceIn(0, batches.size)
+    var sent = batches.take(begin).sumOf { it.size }
+    for (index in begin until batches.size) {
+        val batch = batches[index]
+        if (!send(batch)) {
+            return PlaylistImportBatchResult(sentTracks = sent, failedBatchIndex = index, totalBatches = batches.size)
+        }
+        sent += batch.size
+    }
+    return PlaylistImportBatchResult(sentTracks = sent, failedBatchIndex = null, totalBatches = batches.size)
+}
 
 internal fun chartsDue(now: Long, last: Long) = now - last >= 3_600_000L
 private val chartTitle = Regex("""\b(charts?|trending)\b""", RegexOption.IGNORE_CASE)

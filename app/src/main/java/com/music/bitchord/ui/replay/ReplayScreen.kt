@@ -245,6 +245,15 @@ fun ReplayScreen(
                             )
                         }
                     }
+                    if (summary.languages.isNotEmpty()) {
+                        chart(
+                            key = "languages",
+                            title = "Top languages",
+                            rows = summary.languageRows(CHART_LENGTH),
+                            dark = dark,
+                            onClick = {},
+                        )
+                    }
 
                     item("habits") { Habits(summary, dark) }
                     item("share") {
@@ -553,6 +562,13 @@ private fun Habits(summary: ReplaySummary, dark: Boolean) {
                     formatDay(context, it),
                     formatListening(context, summary.busiestDayMs),
                 ),
+                dark,
+            )
+        }
+        if (summary.streaks.qualifyingDays > 0) {
+            Spacer(Modifier.height(6.dp))
+            Note(
+                "Streak: ${summary.streaks.currentDays}d current · ${summary.streaks.longestDays}d longest",
                 dark,
             )
         }

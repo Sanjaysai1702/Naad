@@ -110,6 +110,9 @@ class KaraokeProcessor {
 
     fun reset() {
         cut = null
+        current = null
+        upcoming = null
+        scratch = FloatArray(0)
         running = false
         sampleRate = 0
         channels = 0

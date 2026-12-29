@@ -1,7 +1,7 @@
 name: Naad Android checks
 on:
   push:
-    branches: [test/naad-56-glass]
+    branches: [test/naad-56-glass, test/naad-upgrades-check]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
           fi
       - name: Unit checks
         if: steps.changes.outputs.workflow_only != 'true'
-        run: ./gradlew :app:testProdDebugUnitTest --max-workers=2 --console=plain
+        run: ./gradlew :shared:jvmTest :app:testProdDebugUnitTest --max-workers=2 --console=plain
       - name: Optimized unsigned build
         if: steps.changes.outputs.workflow_only != 'true'
         run: |
@@ -45,6 +45,13 @@ jobs:
           ./gradlew :app:assembleProdDebug :app:assembleProdDebugAndroidTest --max-workers=2 --console=plain
           ./gradlew --stop
           find app/build/outputs/apk -name '*.apk'
+      - name: Upload test APK for USB device checks
+        if: steps.changes.outputs.workflow_only != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: naad-prod-debug-apks
+          path: app/build/outputs/apk/prod/debug/*.apk
+          retention-days: 3
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2

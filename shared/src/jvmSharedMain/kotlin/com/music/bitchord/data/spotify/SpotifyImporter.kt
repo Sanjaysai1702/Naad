@@ -74,6 +74,16 @@ object SpotifyImporter {
         return segments[playlistIdx + 1].takeIf { PLAYLIST_ID.matches(it) }
     }
 
+    /** Safety cap for a single playlist import to prevent unbounded searches/memory. */
+    const val MAX_IMPORT_TRACKS = 1000
+
+    /** Rejects playlists above [limit] with a clear message instead of silently truncating. */
+    fun requireImportTrackLimit(count: Int, limit: Int = MAX_IMPORT_TRACKS) {
+        if (count > limit) {
+            error("Playlist has $count tracks — maximum supported import is $limit.")
+        }
+    }
+
     /**
      * Fetches public Spotify playlist details from Spotify's embed endpoint.
      */
@@ -136,6 +146,7 @@ object SpotifyImporter {
             if (tracks.isEmpty()) {
                 error("No tracks found in public Spotify playlist.")
             }
+            requireImportTrackLimit(tracks.size)
 
             // The embed page stops at its first 100 tracks. The web player's
             // own query, with the anonymous token the embed hands out, pages
@@ -225,6 +236,7 @@ object SpotifyImporter {
                 out.add(SpotifyImportTrack(title = title, artist = artist))
             }
             val total = content["totalCount"]?.jsonPrimitive?.content?.toIntOrNull() ?: break
+            requireImportTrackLimit(total)
             offset += items.size
             if (items.isEmpty() || offset >= total) break
         }
@@ -240,9 +252,12 @@ object SpotifyImporter {
         tracks: List<SpotifyImportTrack>,
         language: String? = null,
         onProgress: (completed: Int, total: Int) -> Unit,
+        onDetail: ((completed: Int, total: Int, matched: Int, missing: Int) -> Unit)? = null,
     ): List<Song?> = coroutineScope {
         val total = tracks.size
         val completedCount = AtomicInteger(0)
+        val matchedCount = AtomicInteger(0)
+        val missingCount = AtomicInteger(0)
         val semaphore = Semaphore(4) // Bounded concurrency for search queries
 
         val cleanLang = language?.trim()?.takeIf {
@@ -289,8 +304,11 @@ object SpotifyImporter {
                         bestMatch
                     }
 
+                    val matched = if (matchedSong != null) matchedCount.incrementAndGet() else matchedCount.get()
+                    val missing = if (matchedSong == null) missingCount.incrementAndGet() else missingCount.get()
                     val done = completedCount.incrementAndGet()
                     onProgress(done, total)
+                    onDetail?.invoke(done, total, matched, missing)
 
                     matchedSong
                 }

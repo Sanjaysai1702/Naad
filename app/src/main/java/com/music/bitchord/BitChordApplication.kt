@@ -1,6 +1,7 @@
 package com.music.bitchord
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import androidx.annotation.OptIn
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -296,8 +297,25 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
      * Naming a directory alongside it keeps that cache somewhere identifiable
      * rather than in the process's temp dir.
      */
-    override fun newImageLoader(context: PlatformContext): ImageLoader =
-        ImageLoader.Builder(context)
+    @Volatile private var coilInitialized = false
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (coilInitialized && level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            SingletonImageLoader.get(this).memoryCache?.clear()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (coilInitialized) {
+            SingletonImageLoader.get(this).memoryCache?.clear()
+        }
+    }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        coilInitialized = true
+        return ImageLoader.Builder(context)
             // Covers on the WebDAV server need the credential or every one
             // of them 401s — which reads as "this track has no artwork".
             // Coil's own transport never sees Http.client's interceptor, so
@@ -332,6 +350,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             .crossfade(200)
             .allowHardware(!emulatedGpu)
             .build()
+    }
 
     /**
      * Whether graphics here go through an emulator's GL translator rather than

@@ -23,6 +23,7 @@ object LocalPlaylistStore {
     private const val KEY_PLAYLISTS = "playlists_json"
 
     private lateinit var prefs: SharedPreferences
+    private var appContext: Context? = null
 
     private val _playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
     val playlists = _playlists.asStateFlow()
@@ -37,6 +38,7 @@ object LocalPlaylistStore {
     }
 
     fun init(context: Context) {
+        appContext = context.applicationContext
         prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         load()
     }
@@ -99,7 +101,11 @@ object LocalPlaylistStore {
 
     @Synchronized
     fun prune() {
-        if (_deleted.value.any { !canRestorePlaylist(it.deletedAt) }) publish(_playlists.value + _deleted.value)
+        val expired = _deleted.value.filter { !canRestorePlaylist(it.deletedAt) }
+        if (expired.isNotEmpty()) {
+            appContext?.let { ctx -> expired.forEach { com.music.bitchord.data.PlaylistCovers.clear(ctx, it.browseId) } }
+            publish(_playlists.value + _deleted.value)
+        }
     }
 
     fun renamePlaylist(id: String, newTitle: String) = change(id) { it.copy(title = newTitle) }
