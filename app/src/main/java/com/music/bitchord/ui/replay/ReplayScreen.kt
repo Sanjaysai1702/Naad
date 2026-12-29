@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -571,6 +572,63 @@ private fun Habits(summary: ReplaySummary, dark: Boolean) {
                 "Streak: ${summary.streaks.currentDays}d current · ${summary.streaks.longestDays}d longest",
                 dark,
             )
+        }
+        DailyTrendsSection(summary, dark)
+    }
+}
+
+@Composable
+private fun DailyTrendsSection(summary: ReplaySummary, dark: Boolean) {
+    val context = LocalContext.current
+    val textColor = if (dark) Color.White else Color.Black
+    val recent = remember(summary.dailyTrends) { summary.dailyTrends.takeLast(14).reversed() }
+    val maxMs = remember(recent) { recent.maxOfOrNull { it.ms }?.coerceAtLeast(1L) ?: 1L }
+    Spacer(Modifier.height(14.dp))
+    SectionTitleInline("Daily listening trends", dark)
+    if (recent.isEmpty()) {
+        Note("No daily activity recorded for this period yet.", dark)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        recent.forEach { day ->
+            val label = day.date
+            val duration = formatListening(context, day.ms)
+            val fraction = (day.ms.toFloat() / maxMs.toFloat()).coerceIn(0.04f, 1f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(textColor.copy(alpha = if (dark) 0.08f else 0.05f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = textColor.copy(alpha = 0.78f),
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(textColor.copy(alpha = 0.14f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(textColor.copy(alpha = 0.75f)),
+                    )
+                }
+                Text(
+                    text = "$duration · ${day.plays} ${if (day.plays == 1) "play" else "plays"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = textColor.copy(alpha = 0.65f),
+                )
+            }
         }
     }
 }

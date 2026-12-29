@@ -1671,6 +1671,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             AppUpdateChecker.clearCache(getApplication())
             if (AppSettings.autoUpdateCheck.value) AppUpdateChecker.check()
         }
+        viewModelScope.launch {
+            ListeningStats.personalizationEnabled.drop(1).collect {
+                topPicksJob?.cancel()
+                _topPicks.value = null
+                topPicksSlotShown = null
+                File(getApplication<Application>().filesDir, TOP_PICKS_FILE).delete()
+                searchCache.evictAll()
+                loadHome()
+            }
+        }
     }
 
     /**
@@ -2099,6 +2109,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun localTaste(): TopPicks.LocalTaste {
+        if (!ListeningStats.personalizationEnabled.value) return TopPicks.LocalTaste()
         val month = runCatching { listenerSummary(ReplayPeriod.THIS_MONTH, listenerKey()) }.getOrNull()
             ?: return TopPicks.LocalTaste()
         return TopPicks.LocalTaste(
@@ -2127,6 +2138,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun addLocalMixes(identity: String?, generation: Long) {
+        if (!ListeningStats.personalizationEnabled.value) return
         val source = (_home.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             val chart = runCatching { listenerSummary(ReplayPeriod.ALL_TIME, identity) }.getOrNull()

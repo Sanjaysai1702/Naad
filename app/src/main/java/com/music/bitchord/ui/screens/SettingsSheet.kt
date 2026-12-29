@@ -1791,7 +1791,7 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.History,
                     title = privacyTitle,
-                    subtitle = "Record listening locally for Replay and recommendations. Playback works when off.",
+                    subtitle = "Records listening and personalizes Home & search. Turning off keeps saved history until deleted.",
                     trailing = {
                         IosSwitch(
                             checked = personalizationEnabled,
