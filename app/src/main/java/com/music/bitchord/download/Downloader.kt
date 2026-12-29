@@ -120,22 +120,30 @@ object Downloader {
         onProgress: (written: Long, total: Long) -> Unit = { _, _ -> },
     ): Long = withContext(Dispatchers.IO) {
         val startOffset = if (partFile.exists()) partFile.length() else 0L
+        val etagFile = java.io.File(partFile.parentFile, "${partFile.name}.etag")
+        val resolvedEtag = expectedEtag
+            ?: if (startOffset > 0L && etagFile.exists()) etagFile.readText().trim().takeIf { it.isNotEmpty() } else null
         val reqBuilder = Request.Builder().url(url)
             .apply { headers.forEach { (k, v) -> header(k, v) } }
         if (startOffset > 0L) reqBuilder.header("Range", "bytes=$startOffset-")
         Http.client.newCall(reqBuilder.build()).awaitResponse().use { response ->
+            val responseEtag = response.header("ETag")?.trim()?.takeIf { it.isNotEmpty() }
             val total = when (response.code) {
                 206 -> response.header("Content-Range")?.substringAfter('/', "")?.toLongOrNull() ?: expectedTotal
                 200 -> response.header("Content-Length")?.toLongOrNull() ?: expectedTotal
                 416 -> response.header("Content-Range")?.substringAfter('/', "")?.toLongOrNull() ?: expectedTotal
                 else -> expectedTotal
             } ?: error("Download failed (HTTP ${response.code}): unknown total length")
-            when (validateRangeResponse(response.code, response.header("Content-Range"), startOffset, total, expectedEtag, response.header("ETag"))) {
-                RangeResumeAction.COMPLETE -> return@withContext total
+            when (validateRangeResponse(response.code, response.header("Content-Range"), startOffset, total, resolvedEtag, responseEtag)) {
+                RangeResumeAction.COMPLETE -> {
+                    etagFile.delete()
+                    return@withContext total
+                }
                 RangeResumeAction.FAIL -> error("Download failed (HTTP ${response.code})")
                 RangeResumeAction.RESTART_FROM_ZERO -> {
                     // Server ignored Range (200) or range/validator mismatched: restart safely from 0.
                     if (response.code == 200) {
+                        if (responseEtag != null) etagFile.writeText(responseEtag) else etagFile.delete()
                         val body = response.body ?: error("Download failed: empty response")
                         java.io.FileOutputStream(partFile, false).use { out ->
                             val buf = ByteArray(BUFFER_BYTES)
@@ -150,13 +158,18 @@ object Downloader {
                                 onProgress(written, total)
                             }
                             out.flush()
+                            if (written >= total) etagFile.delete()
                             return@withContext written
                         }
                     }
                     partFile.delete()
+                    etagFile.delete()
                     error("Server refused safe resume at ${startOffset}B (HTTP ${response.code})")
                 }
                 RangeResumeAction.APPEND -> {
+                    if (responseEtag != null && (resolvedEtag == null || resolvedEtag == responseEtag)) {
+                        etagFile.writeText(responseEtag)
+                    }
                     val body = response.body ?: error("Download failed: empty response")
                     val append = response.code == 206 && startOffset > 0L
                     java.io.FileOutputStream(partFile, append).use { out ->
@@ -172,6 +185,7 @@ object Downloader {
                             onProgress(written, total)
                         }
                         out.flush()
+                        if (written >= total) etagFile.delete()
                         return@withContext written
                     }
                 }

@@ -12,7 +12,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
+import com.music.bitchord.data.Http
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -97,21 +97,25 @@ class Q4NetworkPrivacyTest {
     }
 
     @Test
-    fun `controlled MockWebServer confirms signed-out request omits Cookie and Authorization headers`() {
+    fun `production Http client and transportClient omit credentials on signed-out requests`() {
         val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{\"ok\":true}"))
         server.enqueue(MockResponse().setResponseCode(200).setBody("{\"ok\":true}"))
         server.start()
         try {
-            val client = OkHttpClient.Builder().build()
             val req = Request.Builder().url(server.url("/search?q=synthetic")).build()
-            client.newCall(req).execute().use { resp ->
-                assertEquals(200, resp.code)
-            }
-            val recorded = server.takeRequest()
-            assertNull(recorded.getHeader("Cookie"))
-            assertNull(recorded.getHeader("Authorization"))
-            assertNull(recorded.getHeader("SAPISID"))
-            assertTrue(recorded.path!!.startsWith("/search"))
+            Http.client.newCall(req).execute().use { resp -> assertEquals(200, resp.code) }
+            val primary = server.takeRequest()
+            assertNull(primary.getHeader("Cookie"))
+            assertNull(primary.getHeader("Authorization"))
+            assertNull(primary.getHeader("SAPISID"))
+            assertTrue(primary.path!!.startsWith("/search"))
+
+            Http.transportClient.newCall(req).execute().use { resp -> assertEquals(200, resp.code) }
+            val thirdParty = server.takeRequest()
+            assertNull(thirdParty.getHeader("Cookie"))
+            assertNull(thirdParty.getHeader("Authorization"))
+            assertNull(thirdParty.getHeader("SAPISID"))
         } finally {
             server.shutdown()
         }

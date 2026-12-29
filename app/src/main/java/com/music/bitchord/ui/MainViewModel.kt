@@ -1696,8 +1696,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (chartsDue(now, homeCheckMs) && _home.value is UiState.Success &&
             _selectedHomeChip.value == null && !_homeLoadingMore.value && _homePendingShelves.value == 0 &&
             Feed.HOME !in _refreshing.value) {
-            homeCheckMs = now
-            refresh(Feed.HOME)
+            val identity = listenerKey()
+            feedRefreshController.trigger(viewModelScope, FeedRefreshController.Kind.CHARTS, identity, manual = false, hasCachedData = true) {
+                homeCheckMs = android.os.SystemClock.elapsedRealtime()
+                refresh(Feed.HOME)
+                _home.value is UiState.Success
+            }
             return
         }
         if (!homeStale) return
@@ -1917,28 +1921,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var recentReleases: List<ShelfItem> = emptyList()
 
     fun loadHome(manual: Boolean = false) {
-        val homeIdentity = listenerKey()
-        if (!manual && feedRefreshController.isInFlight(FeedRefreshController.Kind.HOME, homeIdentity)) return
-        if (!manual && (isPowerSaveMode() || isNetworkMetered() || !isNetworkOnline()) && _home.value is UiState.Success) return
-        feedRefreshController.trigger(viewModelScope, FeedRefreshController.Kind.HOME, homeIdentity, manual = manual, hasCachedData = _home.value is UiState.Success) { _home.first { it !is UiState.Loading } is UiState.Success }
-        localMixes = emptyList()
-        recentReleases = emptyList()
-        homeCheckMs = android.os.SystemClock.elapsedRealtime()
         val identity = listenerKey()
-        val generation = homeLoadGeneration.incrementAndGet()
-        _home.value = UiState.Loading
-        homeContinuation = null
-        homeSeenTitles.clear()
-        // A new listener, or a retry: start from the whole feed again.
-        clearHomeChip()
-        _homeLoadingMore.value = false
-        _homeRecentlyPlayedLoading.value = _signedIn.value
-        // The core feed plus one browse per supplement. Recently played is left
-        // out: it has its own skeleton at the head of the page rather than the
-        // one at the tail.
-        _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
-        loadTopPicks(identity, rebuild = false)
-        viewModelScope.launch {
+        val hasCached = _home.value is UiState.Success
+        feedRefreshController.trigger(
+            scope = viewModelScope,
+            kind = FeedRefreshController.Kind.HOME,
+            accountId = identity,
+            manual = manual,
+            hasCachedData = hasCached,
+        ) {
+            localMixes = emptyList()
+            recentReleases = emptyList()
+            homeCheckMs = android.os.SystemClock.elapsedRealtime()
+            val generation = homeLoadGeneration.incrementAndGet()
+            _home.value = UiState.Loading
+            homeContinuation = null
+            homeSeenTitles.clear()
+            clearHomeChip()
+            _homeLoadingMore.value = false
+            _homeRecentlyPlayedLoading.value = _signedIn.value
+            _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
+            loadTopPicks(identity, rebuild = false)
+            coroutineScope {
             launch {
                 try {
                     YtMusicRepository.home()
@@ -1984,6 +1988,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            }
+            _home.value is UiState.Success
         }
     }
 

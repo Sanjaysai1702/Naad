@@ -161,6 +161,42 @@ class FinalFourUpgradesTest {
         } finally {
             stop()
             temp.delete()
+            File(temp.parentFile, "${temp.name}.etag").delete()
+        }
+    }
+
+    @Test
+    fun `D2 fetchResumableFile persists and enforces sidecar ETag without caller parameter`() = runBlocking {
+        val full = ByteArray(1000) { ((it * 3) % 251).toByte() }
+        val (server, seenRange, stop) = startOneShotServer { range ->
+            if (range == "bytes=400-") {
+                Triple(
+                    206,
+                    listOf("Content-Range" to "bytes 400-999/1000", "ETag" to "\"etag-sidecar-1\""),
+                    full.copyOfRange(400, 1000),
+                )
+            } else {
+                Triple(200, listOf("ETag" to "\"etag-sidecar-1\""), full)
+            }
+        }
+        val temp = File.createTempFile("naad_d2_sidecar_", ".part")
+        val sidecar = File(temp.parentFile, "${temp.name}.etag")
+        try {
+            temp.writeBytes(full.copyOfRange(0, 400))
+            sidecar.writeText("\"etag-sidecar-1\"")
+            val total = Downloader.fetchResumableFile(
+                url = "http://127.0.0.1:${server.localPort}/track",
+                partFile = temp,
+                expectedTotal = 1000L,
+            )
+            assertEquals("bytes=400-", seenRange.get())
+            assertEquals(1000L, total)
+            assertArrayEquals(full, temp.readBytes())
+            org.junit.Assert.assertFalse(sidecar.exists())
+        } finally {
+            stop()
+            temp.delete()
+            sidecar.delete()
         }
     }
 }
