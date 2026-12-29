@@ -133,9 +133,9 @@ object ListeningStats {
      * watching the track rather than here — see [ListeningRecorder], which holds
      * the same threshold the scrobbler uses.
      */
-    fun record(song: Song, playedMs: Long, countsAsPlay: Boolean) {
+    fun record(song: Song, playedMs: Long, countsAsPlay: Boolean, completed: Boolean = false, skipped: Boolean = false) {
         if (!ready) return
-        if (playedMs <= 0 && !countsAsPlay) return
+        if (playedMs <= 0 && !countsAsPlay && !skipped) return
         if (song.videoId.isBlank()) return
         val now = System.currentTimeMillis()
         val at = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
@@ -153,6 +153,8 @@ object ListeningStats {
                     art = song.thumbnailUrl,
                 )
             }
+            if (completed) track.completions++
+            if (skipped) track.earlySkips++
             track.ms += playedMs
             track.last = now
             // Filled in as it becomes known: a track queued from search reaches
@@ -1007,6 +1009,8 @@ data class TrackEntry(
     var days: MutableMap<String, DayStats> = mutableMapOf(),
     /** Played as a podcast episode — see [Song.isPodcast]. Once set, never cleared. */
     var podcast: Boolean = false,
+    var completions: Int = 0,
+    var earlySkips: Int = 0,
 ) {
     /**
      * Whether Replay should keep this off its charts and count only its
@@ -1024,6 +1028,8 @@ data class TrackEntry(
         ms += other.ms
         plays += other.plays
         last = maxOf(last, other.last)
+        completions += other.completions
+        earlySkips += other.earlySkips
         podcast = podcast || other.podcast
         if (album == null) album = other.album
         if (albumId == null) albumId = other.albumId

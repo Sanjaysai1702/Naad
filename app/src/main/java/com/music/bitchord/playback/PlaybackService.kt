@@ -1293,7 +1293,8 @@ class PlaybackService : MediaLibraryService() {
             // stop being told about play: its sampler measures the gap between
             // ticks, and an unclosed one across a pause is an afternoon on the
             // lock screen arriving as an afternoon of listening.
-            if (!isPlaying) ListeningRecorder.onStopped()
+            if (!isPlaying) ListeningRecorder.pause()
+            else exoPlayer.currentMediaItem?.toSong()?.let { ListeningRecorder.onSample(it, exoPlayer.duration) }
             if (!isPlaying) resonanceThresholdJob?.cancel()
 
             // ListenBrainz: "now playing" on play/resume too, not just on
@@ -1374,6 +1375,7 @@ class PlaybackService : MediaLibraryService() {
             val exoPlayer = player ?: return
             if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                 invalidateQueueUndo()
+                if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex) ListeningRecorder.interruption()
                 lastSeekAt = SystemClock.elapsedRealtime()
                 if (exoPlayer.isPlaying) pushDiscordPresence(exoPlayer)
                 updateLyricSubtitle()
@@ -1409,6 +1411,10 @@ class PlaybackService : MediaLibraryService() {
                 swappingMediaId = null
                 return
             }
+
+            ListeningRecorder.onStopped(manual = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK &&
+                !isQueueUndoRestoring(exoPlayer))
+            if (exoPlayer.isPlaying) mediaItem?.toSong()?.let { ListeningRecorder.onSample(it, exoPlayer.duration) }
 
             // A skip someone asked for: a headset button, the notification or
             // the watch (an in-app press has already buzzed, and the gate in
@@ -1472,6 +1478,7 @@ class PlaybackService : MediaLibraryService() {
          * broken app looks like from the outside.
          */
         override fun onPlayerError(error: PlaybackException) {
+            ListeningRecorder.interruption()
             crossfade?.cancelAutoMixVisual()
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
