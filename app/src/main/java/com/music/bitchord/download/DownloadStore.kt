@@ -101,7 +101,7 @@ object DownloadStore {
         }
         reservedNames += candidate
         try {
-            begin(context, candidate, mimeType).also { pending ->
+            begin(context, candidate, mimeType, preserveExistingPart = preserveExistingPart).also { pending ->
                 pending.releaseReservation = { synchronized(nameLock) { reservedNames.remove(candidate) } }
             }
         } catch (t: Throwable) {

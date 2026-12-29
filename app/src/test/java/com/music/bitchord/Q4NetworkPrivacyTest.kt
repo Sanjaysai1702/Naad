@@ -1,6 +1,7 @@
 package com.music.bitchord
 
 import com.music.bitchord.auth.sessionId
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.youtubePlaylistId
 import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.ui.FeedRefreshController
@@ -119,5 +120,27 @@ class Q4NetworkPrivacyTest {
         } finally {
             server.shutdown()
         }
+    }
+
+    @Test
+    fun `production TrackLog strips tokens, cookies, signatures, and auth headers`() {
+        val raw = "GET https://example.com/stream?access_token=abc123&api_key=k999&sig=xyz&lsig=l1 " +
+            "Authorization: Bearer super-secret-jwt " +
+            "Cookie: SAPISID=cookie-secret; SID=sid-secret"
+        var captured = ""
+        val previousEcho = TrackLog.echo
+        TrackLog.echo = { _, _, message, _ -> captured = message }
+        try {
+            TrackLog.d("Q4", raw)
+        } finally {
+            TrackLog.echo = previousEcho
+        }
+        assertTrue(captured.isNotEmpty())
+        assertFalse(captured.contains("abc123"))
+        assertFalse(captured.contains("k999"))
+        assertFalse(captured.contains("xyz"))
+        assertFalse(captured.contains("super-secret-jwt"))
+        assertFalse(captured.contains("cookie-secret"))
+        assertFalse(captured.contains("sid-secret"))
     }
 }

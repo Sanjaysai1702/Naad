@@ -1700,7 +1700,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             feedRefreshController.trigger(viewModelScope, FeedRefreshController.Kind.CHARTS, identity, manual = false, hasCachedData = true) {
                 homeCheckMs = android.os.SystemClock.elapsedRealtime()
                 refresh(Feed.HOME)
-                _home.value is UiState.Success
+                withTimeoutOrNull(30_000L) { _home.first { it !is UiState.Loading } } is UiState.Success
             }
             return
         }
