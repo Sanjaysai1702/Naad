@@ -4479,6 +4479,7 @@ fun NowPlayingScreen(
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
+                                        .offset(y = 12.dp)
                                         .graphicsLayer { alpha = translateFade },
                                 ) {
                                     // Not tappable on the way out: a disc at 20%
@@ -4491,6 +4492,7 @@ fun NowPlayingScreen(
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
+                                        .offset(y = 12.dp)
                                         .graphicsLayer { alpha = translateFade },
                                 ) {
                                     LyricsToggles(

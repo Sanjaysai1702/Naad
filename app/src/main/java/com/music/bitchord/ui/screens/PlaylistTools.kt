@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,8 +41,24 @@ internal fun duplicateRows(rows: List<PlaylistMatch>): Set<Int> {
     }
 }
 
+internal fun playlistExportText(id: String, songs: List<Song>): String {
+    val cleanId = id.removePrefix("VL")
+    val isRemote = cleanId.isNotBlank() &&
+        !cleanId.startsWith("local:", ignoreCase = true) &&
+        !cleanId.startsWith("offline:", ignoreCase = true) &&
+        !cleanId.startsWith("spotify:", ignoreCase = true) &&
+        !cleanId.startsWith("LM", ignoreCase = true)
+    if (isRemote) return "https://music.youtube.com/playlist?list=$cleanId"
+    return songs.mapNotNull { song ->
+        song.videoId.takeIf { it.isNotBlank() }?.let { vid ->
+            "${song.title} - ${song.artist}: https://music.youtube.com/watch?v=$vid"
+        }
+    }.joinToString("\n")
+}
+
 @Composable
 internal fun PlaylistTools(id: String, songs: List<Song>) {
+    val context = LocalContext.current
     val playlists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
     val device by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
     val local = playlists.firstOrNull { it.browseId == id }
@@ -49,9 +66,16 @@ internal fun PlaylistTools(id: String, songs: List<Song>) {
     var edit by remember(id) { mutableStateOf<LocalPlaylist?>(null) }
     var checking by remember(id) { mutableStateOf(false) }
     var coverOpen by remember(id) { mutableStateOf(false) }
+    val exportText = remember(id, all) { playlistExportText(id, all) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         if (all.isNotEmpty()) TextButton(onClick = { checking = true }) { Text("Offline status") }
         TextButton(onClick = { coverOpen = true }) { Text("Cover") }
+        if (exportText.isNotBlank()) TextButton(onClick = {
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, exportText)
+            }, "Export playlist"))
+        }) { Text("Export") }
         if (local != null) TextButton(onClick = { edit = local }) { Text("Repair playlist") }
     }
     if (checking) OfflineStatus(all) { checking = false }
