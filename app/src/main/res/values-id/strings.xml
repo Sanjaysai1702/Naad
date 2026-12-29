@@ -1713,4 +1713,6 @@
     <string name="naad_system_default">Sistem</string>
     <string name="listen_together_official_server_dialog_message">Hubungkan ke server eksternal untuk pesta %1$s?</string>
     <string name="lastfm_waiting_for_approval">Periksa dan setujui akses di Last.fm.</string>
+    <string name="double_tap_like">Ketuk dua kali untuk menyukai</string>
+    <string name="double_tap_like_hint">Ketuk sampul dua kali untuk menyukai lagu. Gunakan bintang untuk batal menyukai.</string>
 </resources>

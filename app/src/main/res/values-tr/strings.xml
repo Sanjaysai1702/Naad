@@ -1699,4 +1699,6 @@
     <string name="naad_system_default">Sistem</string>
     <string name="listen_together_official_server_dialog_message">%1$s partisi için harici sunucuya bağlanılsın mı?</string>
     <string name="lastfm_waiting_for_approval">Last.fm üzerinden erişimi inceleyip onaylayın.</string>
+    <string name="double_tap_like">Beğenmek için çift dokun</string>
+    <string name="double_tap_like_hint">Şarkıyı beğenmek için kapağa iki kez dokun. Geri almak için yıldızı kullan.</string>
 </resources>

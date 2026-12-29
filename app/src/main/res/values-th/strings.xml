@@ -1719,4 +1719,6 @@
     <string name="naad_system_default">ระบบ</string>
     <string name="listen_together_official_server_dialog_message">เชื่อมต่อกับเซิร์ฟเวอร์ภายนอกสำหรับปาร์ตี้ %1$s หรือไม่</string>
     <string name="lastfm_waiting_for_approval">ตรวจสอบและอนุมัติการเข้าถึงใน Last.fm</string>
+    <string name="double_tap_like">แตะสองครั้งเพื่อถูกใจ</string>
+    <string name="double_tap_like_hint">แตะปกสองครั้งเพื่อถูกใจเพลง ใช้รูปดาวเพื่อยกเลิกถูกใจ</string>
 </resources>

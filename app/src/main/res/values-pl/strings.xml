@@ -1794,4 +1794,6 @@
     <string name="naad_system_default">System</string>
     <string name="listen_together_official_server_dialog_message">Połączyć z zewnętrznym serwerem imprezy %1$s?</string>
     <string name="lastfm_waiting_for_approval">Sprawdź i zatwierdź dostęp w Last.fm.</string>
+    <string name="double_tap_like">Kliknij dwukrotnie, aby polubić</string>
+    <string name="double_tap_like_hint">Dotknij okładki dwa razy, aby polubić utwór. Użyj gwiazdki, aby cofnąć polubienie.</string>
 </resources>

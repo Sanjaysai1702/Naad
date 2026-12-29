@@ -1742,4 +1742,6 @@
     <string name="naad_system_default">सिस्टम</string>
     <string name="listen_together_official_server_dialog_message">पार्टी %1$s के लिए बाहरी सर्वर से जुड़ें?</string>
     <string name="lastfm_waiting_for_approval">Last.fm पर अनुमति जाँचें और स्वीकार करें।</string>
+    <string name="double_tap_like">पसंद करने के लिए दो बार टैप करें</string>
+    <string name="double_tap_like_hint">गाना पसंद करने के लिए कवर पर दो बार टैप करें। हटाने के लिए स्टार का उपयोग करें।</string>
 </resources>

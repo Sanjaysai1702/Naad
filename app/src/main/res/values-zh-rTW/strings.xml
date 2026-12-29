@@ -1713,4 +1713,6 @@
     <string name="naad_system_default">跟隨系統</string>
     <string name="listen_together_official_server_dialog_message">連線至外部伺服器以加入派對 %1$s？</string>
     <string name="lastfm_waiting_for_approval">請在 Last.fm 上檢查並批准存取權限。</string>
+    <string name="double_tap_like">雙擊喜歡</string>
+    <string name="double_tap_like_hint">雙擊封面喜歡歌曲。使用星號取消喜歡。</string>
 </resources>

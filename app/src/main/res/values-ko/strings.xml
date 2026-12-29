@@ -1589,4 +1589,6 @@
     <string name="naad_system_default">시스템</string>
     <string name="listen_together_official_server_dialog_message">파티 %1$s의 외부 서버에 연결할까요?</string>
     <string name="lastfm_waiting_for_approval">Last.fm에서 접근 권한을 확인하고 승인하세요.</string>
+    <string name="double_tap_like">두 번 탭하여 좋아요</string>
+    <string name="double_tap_like_hint">커버를 두 번 탭해 곡에 좋아요를 표시합니다. 취소하려면 별표를 사용하세요.</string>
 </resources>

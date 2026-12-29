@@ -1511,4 +1511,6 @@
     <string name="naad_system_default">سیستم</string>
     <string name="listen_together_official_server_dialog_message">برای مهمانی %1$s به سرور خارجی متصل شوید؟</string>
     <string name="lastfm_waiting_for_approval">دسترسی را در Last.fm بررسی و تأیید کنید.</string>
+    <string name="double_tap_like">دوبار ضربه برای پسندیدن</string>
+    <string name="double_tap_like_hint">برای پسندیدن آهنگ دو بار روی کاور بزنید. برای برداشتن از ستاره استفاده کنید.</string>
 </resources>

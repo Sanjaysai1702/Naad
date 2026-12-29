@@ -1786,4 +1786,6 @@
     <string name="naad_system_default">Системная</string>
     <string name="listen_together_official_server_dialog_message">Подключиться к внешнему серверу вечеринки %1$s?</string>
     <string name="lastfm_waiting_for_approval">Проверьте и подтвердите доступ на Last.fm.</string>
+    <string name="double_tap_like">Двойное нажатие для лайка</string>
+    <string name="double_tap_like_hint">Дважды нажмите на обложку, чтобы отметить трек. Для снятия используйте звездочку.</string>
 </resources>

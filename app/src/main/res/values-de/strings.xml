@@ -1742,4 +1742,6 @@
     <string name="naad_system_default">System</string>
     <string name="listen_together_official_server_dialog_message">Externem Server für Party %1$s beitreten?</string>
     <string name="lastfm_waiting_for_approval">Zugriff auf Last.fm prüfen und bestätigen.</string>
+    <string name="double_tap_like">Doppeltippen für Gefällt mir</string>
+    <string name="double_tap_like_hint">Tippe zweimal auf das Cover, um einen Titel zu mögen. Entferne ihn über den Stern.</string>
 </resources>

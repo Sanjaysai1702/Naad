@@ -1752,4 +1752,6 @@
     <string name="naad_system_default">מערכת</string>
     <string name="listen_together_official_server_dialog_message">להתחבר לשרת חיצוני למסיבה %1$s?</string>
     <string name="lastfm_waiting_for_approval">יש לבדוק ולאשר גישה ב־Last.fm.</string>
+    <string name="double_tap_like">הקשה כפולה לסימון אהבתי</string>
+    <string name="double_tap_like_hint">הקש פעמיים על העטיפה כדי לסמן שיר שאהבת. השתמש בכוכב כדי להסיר.</string>
 </resources>

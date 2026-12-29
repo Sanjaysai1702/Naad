@@ -1714,4 +1714,6 @@
     <string name="naad_system_default">システム</string>
     <string name="listen_together_official_server_dialog_message">パーティー %1$s の外部サーバーに接続しますか？</string>
     <string name="lastfm_waiting_for_approval">Last.fm でアクセス権を確認して承認してください。</string>
+    <string name="double_tap_like">ダブルタップでいいね</string>
+    <string name="double_tap_like_hint">ジャケットを2回タップして曲にいいねします。解除には星を使用してください。</string>
 </resources>

@@ -1752,4 +1752,6 @@
     <string name="naad_system_default">Sistema</string>
     <string name="listen_together_official_server_dialog_message">Conectar ao servidor externo para a festa %1$s?</string>
     <string name="lastfm_waiting_for_approval">Confira e autorize o acesso no Last.fm.</string>
+    <string name="double_tap_like">Toque duplo para curtir</string>
+    <string name="double_tap_like_hint">Toque duas vezes na capa para curtir uma música. Use a estrela para descurtir.</string>
 </resources>

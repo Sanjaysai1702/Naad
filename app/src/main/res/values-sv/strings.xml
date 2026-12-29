@@ -1607,4 +1607,6 @@
     <string name="naad_system_default">System</string>
     <string name="listen_together_official_server_dialog_message">Anslut till extern server för fest %1$s?</string>
     <string name="lastfm_waiting_for_approval">Granska och godkänn åtkomst på Last.fm.</string>
+    <string name="double_tap_like">Dubbeltryck för att gilla</string>
+    <string name="double_tap_like_hint">Tryck två gånger på omslaget för att gilla en låt. Använd stjärnan för att ta bort.</string>
 </resources>

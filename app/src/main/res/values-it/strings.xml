@@ -1686,4 +1686,6 @@
     <string name="naad_system_default">Sistema</string>
     <string name="listen_together_official_server_dialog_message">Connettersi al server esterno per il party %1$s?</string>
     <string name="lastfm_waiting_for_approval">Verifica e autorizza l’accesso su Last.fm.</string>
+    <string name="double_tap_like">Doppio tocco per mettere Mi piace</string>
+    <string name="double_tap_like_hint">Tocca due volte la copertina per mettere Mi piace al brano. Usa la stella per rimuoverlo.</string>
 </resources>

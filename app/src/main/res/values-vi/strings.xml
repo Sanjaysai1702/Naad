@@ -1653,4 +1653,6 @@
     <string name="naad_system_default">Hệ thống</string>
     <string name="listen_together_official_server_dialog_message">Kết nối máy chủ bên ngoài cho phòng %1$s?</string>
     <string name="lastfm_waiting_for_approval">Kiểm tra và cấp quyền trên Last.fm.</string>
+    <string name="double_tap_like">Chạm đúp để thích</string>
+    <string name="double_tap_like_hint">Chạm hai lần vào ảnh bìa để thích bài hát. Dùng ngôi sao để bỏ thích.</string>
 </resources>

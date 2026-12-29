@@ -1719,4 +1719,6 @@
     <string name="naad_system_default">Sistema</string>
     <string name="listen_together_official_server_dialog_message">¿Conectarse al servidor externo para la fiesta %1$s?</string>
     <string name="lastfm_waiting_for_approval">Revisa y autoriza el acceso en Last.fm.</string>
+    <string name="double_tap_like">Doble toque para indicar Me gusta</string>
+    <string name="double_tap_like_hint">Toca la portada dos veces para añadir la canción a Me gusta. Usa la estrella para quitarla.</string>
 </resources>
