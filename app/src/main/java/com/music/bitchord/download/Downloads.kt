@@ -1524,7 +1524,7 @@ object Downloads {
             describe = "${stream.kbps}kbps ${stream.mimeType}",
             downloadFormat = youtubeDownloadBadge(stream.downloadExtension, stream.kbps),
             write = { sink, onProgress ->
-                Downloader.fetch(track.videoId, stream, quality.maxKbps, requireM4a, sink, onProgress)
+                Downloader.fetch(track.videoId, stream, quality.maxKbps, requireM4a, sink, onProgress, startOffset = resumeOffsetFromSink(sink))
             },
         )
     }
@@ -1537,6 +1537,9 @@ object Downloads {
      * something called `.flac` — which is what a `.mpd` did until [OfflineDash]
      * existed, and what the reference addon's extensionless HLS still did.
      */
+    /** Returns the verified existing byte length when resuming a file-backed sink, else 0. */
+    private fun resumeOffsetFromSink(sink: java.io.OutputStream): Long =
+        runCatching { (sink as? java.io.FileOutputStream)?.channel?.size() ?: 0L }.getOrDefault(0L)
     private class Kept(val stream: SourceStream, val probe: Downloader.Probe)
 
     /** How to write [kept], or null when it can't be filed where downloads go. */

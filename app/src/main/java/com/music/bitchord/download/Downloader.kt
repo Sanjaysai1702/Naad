@@ -105,6 +105,79 @@ object Downloader {
             else -> RangeResumeAction.FAIL
         }
     }
+    /**
+     * Genuine partial-file HTTP Range resumption into [partFile].
+     * Sends `Range: bytes=<offset>-` when [partFile] already has bytes, validates
+     * `206`/`Content-Range`/ETag via [validateRangeResponse], truncates cleanly if
+     * the server ignores Range with `200`, and verifies exact final length.
+     */
+    internal suspend fun fetchResumableFile(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        partFile: java.io.File,
+        expectedTotal: Long? = null,
+        expectedEtag: String? = null,
+        onProgress: (written: Long, total: Long) -> Unit = { _, _ -> },
+    ): Long = withContext(Dispatchers.IO) {
+        val startOffset = if (partFile.exists()) partFile.length() else 0L
+        val reqBuilder = Request.Builder().url(url)
+            .apply { headers.forEach { (k, v) -> header(k, v) } }
+        if (startOffset > 0L) reqBuilder.header("Range", "bytes=$startOffset-")
+        Http.client.newCall(reqBuilder.build()).awaitResponse().use { response ->
+            val total = when (response.code) {
+                206 -> response.header("Content-Range")?.substringAfter('/', "")?.toLongOrNull() ?: expectedTotal
+                200 -> response.header("Content-Length")?.toLongOrNull() ?: expectedTotal
+                416 -> response.header("Content-Range")?.substringAfter('/', "")?.toLongOrNull() ?: expectedTotal
+                else -> expectedTotal
+            } ?: error("Download failed (HTTP ${response.code}): unknown total length")
+            when (validateRangeResponse(response.code, response.header("Content-Range"), startOffset, total, expectedEtag, response.header("ETag"))) {
+                RangeResumeAction.COMPLETE -> return@withContext total
+                RangeResumeAction.FAIL -> error("Download failed (HTTP ${response.code})")
+                RangeResumeAction.RESTART_FROM_ZERO -> {
+                    // Server ignored Range (200) or range/validator mismatched: restart safely from 0.
+                    if (response.code == 200) {
+                        val body = response.body ?: error("Download failed: empty response")
+                        java.io.FileOutputStream(partFile, false).use { out ->
+                            val buf = ByteArray(BUFFER_BYTES)
+                            var written = 0L
+                            val src = body.byteStream()
+                            while (true) {
+                                coroutineContext.ensureActive()
+                                val n = src.read(buf)
+                                if (n == -1) break
+                                out.write(buf, 0, n)
+                                written += n
+                                onProgress(written, total)
+                            }
+                            out.flush()
+                            return@withContext written
+                        }
+                    }
+                    partFile.delete()
+                    error("Server refused safe resume at ${startOffset}B (HTTP ${response.code})")
+                }
+                RangeResumeAction.APPEND -> {
+                    val body = response.body ?: error("Download failed: empty response")
+                    val append = response.code == 206 && startOffset > 0L
+                    java.io.FileOutputStream(partFile, append).use { out ->
+                        val buf = ByteArray(BUFFER_BYTES)
+                        var written = if (append) startOffset else 0L
+                        val src = body.byteStream()
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val n = src.read(buf)
+                            if (n == -1) break
+                            out.write(buf, 0, n)
+                            written += n
+                            onProgress(written, total)
+                        }
+                        out.flush()
+                        return@withContext written
+                    }
+                }
+            }
+        }
+    }
     suspend fun fetch(
         videoId: String,
         stream: StreamResolver.Stream,

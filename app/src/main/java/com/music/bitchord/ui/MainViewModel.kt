@@ -1672,12 +1672,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (AppSettings.autoUpdateCheck.value) AppUpdateChecker.check()
         }
         viewModelScope.launch {
-            ListeningStats.personalizationEnabled.drop(1).collect {
+                        ListeningStats.personalizationEnabled.drop(1).collect {
+                personalizationGeneration.incrementAndGet()
+                newestRequestId.incrementAndGet()
+                searchSession = null
+                _searchLoadingMore.value = false
                 topPicksJob?.cancel()
                 _topPicks.value = null
                 topPicksSlotShown = null
                 File(getApplication<Application>().filesDir, TOP_PICKS_FILE).delete()
                 searchCache.evictAll()
+                val activeQuery = _query.value
+                if (activeQuery.isNotBlank()) submitSearch()
                 loadHome()
             }
         }
@@ -1695,6 +1701,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Call when the home tab becomes visible. */
     private var chartRegion = Innertube.currentRegion
+    private val personalizationGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    private var libraryLoadJob: kotlinx.coroutines.Job? = null
+    private var libraryLoadIdentity: String? = null
     private var homeCheckMs = android.os.SystemClock.elapsedRealtime()
 
     private fun isPowerSaveMode(): Boolean =
@@ -2373,8 +2382,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadLibrary() {
         if (!_signedIn.value) return
         val identity = listenerKey()
-        _library.value = UiState.Loading
-        viewModelScope.launch { fetchLibrary(identity) }
+        if (libraryLoadJob?.isActive == true && libraryLoadIdentity == identity) return
+        if (libraryLoadIdentity != identity) libraryLoadJob?.cancel()
+        libraryLoadIdentity = identity
+        if (_library.value !is UiState.Success) _library.value = UiState.Loading
+        libraryLoadJob = viewModelScope.launch {
+            try {
+                fetchLibrary(identity)
+            } finally {
+                if (libraryLoadIdentity == identity) libraryLoadJob = null
+            }
+        }
     }
 
     private suspend fun fetchLibrary(identity: String?) {
@@ -2760,6 +2778,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .collectLatest { request ->
                 if (request == null || request.requestId != newestRequestId.get()) return@collectLatest
                 val personalizationAtStart = ListeningStats.personalizationEnabled.value
+                val genAtStart = personalizationGeneration.get()
                 val key = cacheKey(request.query, request.filter)
                 if (request.filter.requiresAuth && !_signedIn.value) {
                     _results.value = UiState.Error(text(R.string.library_sign_in_description))
@@ -2800,7 +2819,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } else emptyMap()
                     distinctSearchRows(extra.first + rankSearchRows(request.query, candidates, plays, showTopCard = request.filter == SearchFilter.ALL) + extra.second)
                 }
-                if (request.requestId != newestRequestId.get() || personalizationAtStart != ListeningStats.personalizationEnabled.value) return@collectLatest
+                if (request.requestId != newestRequestId.get() || genAtStart != personalizationGeneration.get() || personalizationAtStart != ListeningStats.personalizationEnabled.value) return@collectLatest
                 if (rows.isEmpty()) {
                     _results.value = UiState.Error(result.exceptionOrNull()?.friendly() ?: text(R.string.no_results))
                     return@collectLatest
@@ -2819,6 +2838,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun loadMoreSearchResults() {
         val session = searchSession ?: return
+        val genAtStart = personalizationGeneration.get()
         val token = session.continuation ?: return
         if (_searchLoadingMore.value) return
         _searchLoadingMore.value = true
@@ -2829,7 +2849,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val appended = withContext(Dispatchers.Default) {
                 rankSearchRows(query, page?.rows.orEmpty(), showTopCard = false)
             }
-            if (searchSession == session && session.requestId == newestRequestId.get()) {
+            if (genAtStart == personalizationGeneration.get() && searchSession == session && session.requestId == newestRequestId.get()) {
                 if (page != null) {
                     val current = (_results.value as? UiState.Success)?.data.orEmpty()
                     val merged = distinctSearchRows(current + appended)
