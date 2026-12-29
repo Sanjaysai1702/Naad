@@ -4992,7 +4992,14 @@ private fun BitChordApp(
                     controller?.currentMediaItem?.mediaId == song.videoId
                 ) {
                     {
-                        controller.upgradeQuality()
+                        val hasAddon = com.music.bitchord.data.sources.SourceRegistry.configs.value
+                            .any { it.enabled && it.kind.isUserAdded }
+                        if (hasAddon) {
+                            controller.upgradeQuality()
+                            Toast.makeText(context, "Checking for a higher-quality copy…", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Higher quality isn't available yet. Add a lossless source in Settings > Sources.", Toast.LENGTH_LONG).show()
+                        }
                         songActions = null
                     }
                 } else {
