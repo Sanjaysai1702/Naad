@@ -19,6 +19,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WordSyncTest {
+    @Test fun longTimelineAndBrokenTimestamps() {
+        assertTrue(EnhancedLrc.parse("[broken] text\n[xx:yy] bad").isEmpty())
+        assertTrue(EnhancedLrc.parse("plain text without markers").isEmpty())
+        val lines = EnhancedLrc.parse("[125:01.00]<125:01.00>test <125:02.00>fixture\n[125:06.00]end")
+        assertEquals(7501000L,lines.first { !it.isGap }.timeMs)
+    }
 
     private fun List<LyricLine>.sung() = filterNot { it.isGap }
 

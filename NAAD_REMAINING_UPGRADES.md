@@ -55,7 +55,7 @@ Work through one section at a time. For each row, inspect existing behavior, fil
 
 | ID / status | Problem | Required change and optimization | Verification |
 |---|---|---|---|
-| [ ] L1 🟠 | Word synchronization and break animation vary | Use real word timings when supplied. Fall back to timed lines or plain text. Recalculate after seeks, speed changes and offsets. | Test word, line, malformed and untimed files, instrumental gaps and long tracks. |
+| [x] L1 ✅ | Word synchronization and break animation vary | Use real word timings when supplied. Fall back to timed lines or plain text. Recalculate after seeks, speed changes and offsets. | Test word, line, malformed and untimed files, instrumental gaps and long tracks.  61 Android and 44 shared-player tests passed including a 125-minute timestamp, malformed input, gaps, offsets, rates and seeks. |
 | [ ] L2 🟠 | Custom lyrics and sharing need verification | Check import, editing, per-track offsets, persistence and sharing previews. Decode escaped punctuation and handle duet tags. | Import valid and invalid LRC, restart, edit and preview sharing without sending. |
 | [ ] L3 🟠 | Multilingual rendering needs device checks | Preserve Telugu and Hindi shaping, Arabic and Hebrew direction, mixed punctuation and large fonts. | Check full-screen and preview layouts, highlighting and line wrapping. |
 | [ ] L5 🟠 | Karaoke and AutoMix optional assets need review | Confirm redistribution rights, disclose download size and source, verify integrity, and support cancellation, retry and removal. | Test first use, low storage, interrupted or corrupted assets and playback with no model installed. |
