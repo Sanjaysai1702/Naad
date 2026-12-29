@@ -111,6 +111,7 @@ object ListeningStats {
 
     fun init(context: Context) {
         directory = File(context.filesDir, DIRECTORY)
+        HomeHistory.init(context)
         // Other devices' months, added in by [summary]; see PeerListening.
         PeerListening.init(context)
         // Opening a month means reading and parsing it, and the first thing to
@@ -137,6 +138,7 @@ object ListeningStats {
         if (!ready) return
         if (playedMs <= 0 && !countsAsPlay && !skipped) return
         if (song.videoId.isBlank()) return
+        if (!song.isPodcast) HomeHistory.record(song.videoId, playedMs, countsAsPlay, skipped, completed)
         val now = System.currentTimeMillis()
         val at = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
         val dayKey = "${at.year}-${"%02d".format(at.monthValue)}-${"%02d".format(at.dayOfMonth)}"
@@ -256,6 +258,7 @@ object ListeningStats {
      * than re-serialising a month every time a track ticks over.
      */
     fun flush() {
+        HomeHistory.flush()
         pending()?.let { (key, snapshot) -> writer.launch { write(key, snapshot) } }
     }
 
@@ -1287,3 +1290,74 @@ data class ReplaySummary(
         .maxByOrNull { it.value }
         ?.index
 }
+
+// Replay is device-wide. Only events attributed to this profile can affect its recommendations.
+internal object HomeHistory {
+    private lateinit var auth: com.music.bitchord.auth.AuthStore
+    private lateinit var prefs: android.content.SharedPreferences
+    private var owner: String? = null
+    private var pending = 0
+    private val entries = linkedMapOf<String, LongArray>()
+    fun init(context: Context) {
+        auth = com.music.bitchord.auth.AuthStore(context)
+        prefs = context.getSharedPreferences("naad_local_taste", Context.MODE_PRIVATE)
+    }
+
+    private fun save() {
+        val key = owner ?: return
+        if (pending == 0) return
+        prefs.edit().putString(key, entries.entries.joinToString("\n") { (id, v) ->
+            android.net.Uri.encode(id) + " " + v.joinToString(" ")
+        }).apply()
+        pending = 0
+    }
+
+    private fun select(key: String) {
+        if (owner == key) return
+        save()
+        owner = key
+        entries.clear()
+        prefs.getString(key, null)?.lineSequence()?.forEach { row ->
+            val fields = row.split(" ")
+            if (fields.size == 6) entries[android.net.Uri.decode(fields[0])] =
+                LongArray(5) { fields[it+1].toLongOrNull() ?: 0L }
+        }
+    }
+
+    @Synchronized fun record(id: String, ms: Long, play: Boolean, skip: Boolean, done: Boolean) {
+        if (!::auth.isInitialized) return
+        val account = auth.activeAccountId
+        val profile = auth.activeProfileId
+        if (account != null && profile == null) return
+        select(if (account == null) "guest" else "user:$account:$profile")
+        val v = entries.remove(id) ?: LongArray(5)
+        v[0] += ms
+        if (play) v[1]++
+        v[2] = System.currentTimeMillis()
+        if (skip) v[3]++
+        if (done) v[4]++
+        entries[id] = v
+        if (entries.size > 500) entries.remove(entries.keys.first())
+        if (++pending >= 12 || play || skip || done) save()
+    }
+
+    @Synchronized fun flush() = save()
+
+    @Synchronized fun reset(identity: String?) {
+        val key = identity?.let { "user:$it" } ?: "guest"
+        if (owner == key) { entries.clear(); pending = 0 }
+        prefs.edit().remove(key).apply()
+    }
+
+    @Synchronized fun snapshot(identity: String?): Map<String, LongArray> {
+        select(identity?.let { "user:$it" } ?: "guest")
+        return entries.mapValues { it.value.copyOf() }
+    }
+}
+
+internal fun profileSongs(songs: List<RankedSong>, records: Map<String, LongArray>): List<RankedSong> =
+    songs.mapNotNull { row ->
+        val v = records[row.song.videoId] ?: return@mapNotNull null
+        if (v[3] > v[1] + v[4] || v[0] <= 0) return@mapNotNull null
+        row.copy(ms = v[0], plays = v[1].toInt(), lastPlayedMs = v[2])
+    }.sortedByDescending { it.ms }

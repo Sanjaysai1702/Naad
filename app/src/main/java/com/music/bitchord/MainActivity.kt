@@ -5974,6 +5974,7 @@ private fun BitChordApp(
 
         if (showHomeLayoutEditor) {
             HomeLayoutEditorHost(
+                onResetTaste = viewModel::resetLocalRecommendations,
                 state = visibleHomeState,
                 includeTopPicks = !hideTopPicks,
                 includeMoods = !hideHomeMoods,
@@ -7035,6 +7036,7 @@ private fun collectAddonCeiling() = AppSettings.ceilingFor(
 
 @Composable
 private fun HomeLayoutEditorHost(
+    onResetTaste: () -> Unit,
     state: UiState<List<HomeShelf>>,
     includeTopPicks: Boolean,
     includeMoods: Boolean,
@@ -7061,7 +7063,7 @@ private fun HomeLayoutEditorHost(
         )
     }
     BackHandler(onBack = onDismiss)
-    HomeLayoutDialog(sections = sections, hazeState = hazeState, onDismiss = onDismiss)
+    HomeLayoutDialog(sections = sections, hazeState = hazeState, onDismiss = onDismiss, onResetTaste = onResetTaste)
 }
 
 /**

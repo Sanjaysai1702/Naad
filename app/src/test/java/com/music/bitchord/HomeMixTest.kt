@@ -6,6 +6,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeMixTest {
+    @Test fun separateProfilesResetAndArtistRotation() {
+        val songs = listOf("a","b").map {
+            com.music.bitchord.data.stats.RankedSong(Song(it,it,it,null),999999,200)
+        }
+        fun profile(id: String) = com.music.bitchord.data.stats.profileSongs(songs,mapOf(id to longArrayOf(50000,1,2000,0,1)))
+        assertEquals("a",profile("a").single().song.videoId)
+        assertEquals("b",profile("b").single().song.videoId)
+        assertEquals(1,profile("b").single().plays)
+        assertTrue(com.music.bitchord.data.stats.profileSongs(songs,emptyMap()).isEmpty())
+        val mixed = spreadArtists(listOf(item("a"),item("b"),item("c").copy(subtitle="Other")))
+        assertEquals(listOf("a","c","b"), mixed.map { it.videoId })
+    }
     @Test fun dayPartsRequireHistoryAndUseCurrentTimezone() {
         val rows = (0..9).map { i ->
             com.music.bitchord.data.stats.RankedSong(Song("id$i","title","artist",null),60000,2,
@@ -68,6 +80,7 @@ class HomeMixTest {
             item("known"), item("new"), item("new"), item("same artist"), item("different").copy(subtitle = "Other"))
         fun load() = discoveryShelves(pool, setOf("known"), setOf("UC456"))
         assertEquals(load(), load())
+        assertNotEquals(load(), discoveryShelves(pool, setOf("known"), setOf("UC456"), 1))
         assertEquals(listOf("new","different"), load().first().items.map { it.videoId })
         assertEquals(listOf(artist), load().last().items)
         assertTrue(discoveryShelves(emptyList(), emptySet(), emptySet()).isEmpty())

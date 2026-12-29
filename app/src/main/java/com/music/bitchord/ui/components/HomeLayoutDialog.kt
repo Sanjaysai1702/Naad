@@ -78,6 +78,7 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun HomeLayoutDialog(
+    onResetTaste: () -> Unit,
     sections: List<HomeSectionPref>,
     hazeState: HazeState,
     onDismiss: () -> Unit,
@@ -173,6 +174,8 @@ fun HomeLayoutDialog(
                 onClick = AppSettings::resetHomeLayout,
                 enabled = !saved.isDefault,
             )
+            AlertRule()
+            AlertAction(label = "Reset local recommendations", emphasised = false, onClick = { onResetTaste(); onDismiss() })
             AlertRule()
             AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = onDismiss)
         }

@@ -22,6 +22,8 @@ import com.music.bitchord.data.AppleArtistPhotos
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.stats.RankedSong
+import com.music.bitchord.data.stats.HomeHistory
+import com.music.bitchord.data.stats.profileSongs
 import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.data.stats.ReplayPeriod
 import android.util.Log
@@ -2053,8 +2055,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** This app's own Replay chart for the month — Top Picks' second opinion, and all it has signed out. */
+    fun resetLocalRecommendations() {
+        HomeHistory.reset(listenerKey())
+        topPicksJob?.cancel()
+        _topPicks.value = null
+        topPicksSlotShown = null
+        File(getApplication<Application>().filesDir, TOP_PICKS_FILE).delete()
+        searchCache.evictAll()
+        loadHome()
+    }
+
+    private suspend fun listenerSummary(period: ReplayPeriod, identity: String?) = withContext(Dispatchers.IO) {
+        val base = ListeningStats.summary(period)
+        val songs = profileSongs(base.songs, HomeHistory.snapshot(identity))
+        val artists = songs.groupBy { it.song.artist }.map { (name, rows) ->
+            val song = rows.first().song
+            com.music.bitchord.data.stats.RankedEntry(name, null, song.thumbnailUrl, song.artistId,
+                rows.sumOf { it.ms }, rows.sumOf { it.plays })
+        }.sortedByDescending { it.ms }
+        val genres = artists.flatMap { artist ->
+            com.music.bitchord.data.stats.ArtistFacts.genresFor(artist.title).map { artist.copy(title = it) }
+        }.distinctBy { it.title }
+        base.copy(songs = songs, artists = artists, genres = genres)
+    }
+
     private suspend fun localTaste(): TopPicks.LocalTaste {
-        val month = runCatching { ListeningStats.summary(ReplayPeriod.THIS_MONTH) }.getOrNull()
+        val month = runCatching { listenerSummary(ReplayPeriod.THIS_MONTH, listenerKey()) }.getOrNull()
             ?: return TopPicks.LocalTaste()
         return TopPicks.LocalTaste(
             artists = month.artists.take(10).map { ArtistRef(name = it.title, browseId = it.browseId) },
@@ -2084,7 +2110,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun addLocalMixes(identity: String?, generation: Long) {
         val source = (_home.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
-            val chart = runCatching { ListeningStats.summary(ReplayPeriod.ALL_TIME) }.getOrNull()
+            val chart = runCatching { listenerSummary(ReplayPeriod.ALL_TIME, identity) }.getOrNull()
                 ?: return@launch
             if (chart.songs.isEmpty() || !isCurrentHomeLoad(identity, generation)) return@launch
             val releases = recentReleases
@@ -2122,12 +2148,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val discovery = discoveryShelves(source.flatMap { it.items }, heard +
                     likeStatuses.value.filterValues { it == LikeStatus.DISLIKE }.keys +
                     (weekly + radar + because?.items.orEmpty()).mapNotNull { it.videoId },
-                    chart.artists.mapNotNull { it.browseId }.toSet())
+                    chart.artists.mapNotNull { it.browseId }.toSet(), day)
                 val mostPlayed = chart.songs.asSequence().filter { it.plays > 1 && onlineTrackId.matches(it.song.videoId) &&
                     likeStatuses.value[it.song.videoId] != LikeStatus.DISLIKE }
                     .sortedByDescending { it.plays }.take(12).map { it.song }
                     .map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null) }.toList()
-                val replay = if (mostPlayed.isEmpty()) null else HomeShelf("Most Played", mostPlayed, "On this device")
+                val replay = if (mostPlayed.isEmpty()) null else HomeShelf("Most Played", mostPlayed, "This profile")
                 discovery + listOfNotNull(because, old, replay) + listOf(HomeShelf("Daily Mix", daily), HomeShelf("Discover Weekly", weekly), HomeShelf("Release Radar", radar))
                     .filter { mix -> mix.items.isNotEmpty() && source.none { it.title.equals(mix.title, true) } }
             }
@@ -2727,7 +2753,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             YtMusicRepository.search(request.query, SearchFilter.SONGS)
                         }
                     } else primary
-                    val plays = ListeningStats.summary(ReplayPeriod.ALL_TIME)
+                    val plays = listenerSummary(ReplayPeriod.ALL_TIME, listenerKey())
                         .songs.associate { it.song.videoId to it.plays }
                     distinctSearchRows(extra.first + rankSearchRows(request.query, candidates, plays, showTopCard = request.filter == SearchFilter.ALL) + extra.second)
                 }
@@ -4216,13 +4242,15 @@ internal fun rediscover(history: List<RankedSong>, now: Long, exclude: Set<Strin
 }
 private val onlineTrackId = Regex("[A-Za-z0-9_-]{11}")
 
-internal fun discoveryShelves(pool: List<ShelfItem>, excluded: Set<String>, knownArtists: Set<String>): List<HomeShelf> {
+internal fun discoveryShelves(pool: List<ShelfItem>, excluded: Set<String>, knownArtists: Set<String>, day: Long = 0): List<HomeShelf> {
     val artists = pool.asSequence().filter { it.videoId == null && it.browseId?.startsWith("UC") == true &&
         it.browseId !in knownArtists && it.title.isNotBlank() }
         .distinctBy { it.browseId }.distinctBy { it.title.trim().lowercase(Locale.ROOT) }.take(10).toList()
-    val songs = pool.asSequence().filter { !it.isVideo && !it.videoId.isNullOrBlank() &&
+    val eligible = pool.filter { !it.isVideo && !it.videoId.isNullOrBlank() &&
         it.videoId !in excluded && it.subtitle.isNotBlank() }
-        .distinctBy { it.videoId }.distinctBy { it.subtitle.substringBefore(" · ").substringBefore(", ").trim().lowercase(Locale.ROOT) }
+        .distinctBy { it.videoId }
+    val offset = Math.floorMod(day, eligible.size.coerceAtLeast(1).toLong()).toInt()
+    val songs = (eligible.drop(offset) + eligible.take(offset)).asSequence().distinctBy { it.subtitle.substringBefore(" · ").substringBefore(", ").trim().lowercase(Locale.ROOT) }
         .take(12).toList()
     return listOf(HomeShelf("New to You", songs), HomeShelf("Recommended Artists", artists))
         .filter { it.items.isNotEmpty() }
@@ -4252,7 +4280,7 @@ internal fun releasePicks(releases: List<ShelfItem>, excluded: Set<String>): Lis
 
 internal fun periodPicks(pool: List<ShelfItem>, excluded: Set<String>, period: Long): List<ShelfItem> =
     pool.filter { !it.videoId.isNullOrBlank() && it.videoId !in excluded }
-        .distinctBy { it.videoId }.sortedBy { it.videoId }.shuffled(kotlin.random.Random(period)).take(12)
+        .distinctBy { it.videoId }.sortedBy { it.videoId }.shuffled(kotlin.random.Random(period)).let(::spreadArtists)
 
 internal fun tasteOrder(history: List<RankedSong>, ratings: Map<String, LikeStatus>, now: Long,
                         genres: Set<String>, genresOf: (String) -> List<String>): List<RankedSong> {
@@ -4280,4 +4308,15 @@ internal fun timeOfDayMatches(rows: List<RankedSong>, now: Long, zone: java.time
     if (eligible.size < 10) return emptySet()
     return eligible.filter { period(it.lastPlayedMs) == current }.mapTo(hashSetOf()) { it.song.videoId }
         .takeIf { it.size >= 3 }.orEmpty()
+}
+
+internal fun spreadArtists(pool: List<ShelfItem>): List<ShelfItem> {
+    val remaining = pool.toMutableList()
+    val picks = mutableListOf<ShelfItem>()
+    while (remaining.isNotEmpty() && picks.size < 12) {
+        val previous = picks.lastOrNull()?.subtitle?.substringBefore(" · ")
+        val next = remaining.indexOfFirst { !it.subtitle.substringBefore(" · ").equals(previous, true) }
+        picks.add(remaining.removeAt(next.coerceAtLeast(0)))
+    }
+    return picks
 }
