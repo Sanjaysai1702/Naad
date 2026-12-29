@@ -237,3 +237,26 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
         const val DELAY_MS = 15
     }
 }
+
+internal enum class SpatialMode { OFF, ORIGINAL, SYSTEM, STEREO, EQUALIZER }
+internal val currentSpatialMode = kotlinx.coroutines.flow.MutableStateFlow(SpatialMode.OFF)
+
+internal fun spatialMode(requested: Boolean, original: Boolean, route: AudioRouting.Kind, native: Boolean): SpatialMode =
+    when {
+        !requested -> SpatialMode.OFF
+        original -> SpatialMode.ORIGINAL
+        native -> SpatialMode.SYSTEM
+        route == AudioRouting.Kind.HDMI || route == AudioRouting.Kind.OTHER -> SpatialMode.EQUALIZER
+        else -> SpatialMode.STEREO
+    }
+
+@androidx.annotation.RequiresApi(32)
+internal fun systemSpatialActive(manager: android.media.AudioManager): Boolean = runCatching {
+    val spatial = manager.spatializer
+    spatial.isAvailable && spatial.isEnabled && spatial.canBeSpatialized(
+        android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build(),
+        android.media.AudioFormat.Builder().setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO)
+            .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(48000).build()
+    )
+}.getOrDefault(false)

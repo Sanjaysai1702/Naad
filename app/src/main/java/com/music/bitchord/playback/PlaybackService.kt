@@ -8310,6 +8310,7 @@ class PlaybackService : MediaLibraryService() {
      * Android negotiate only formats the connected DAC actually advertises.
      */
     private fun applyOutputRoute() {
+        applySpatialAudioEnabled()
         val manager = audioManager ?: return
         val usb = preferredUsbDevice()
         val chosen = AudioRouting.infoFor(manager, AudioRouting.selectedId.value)
@@ -8785,7 +8786,13 @@ class PlaybackService : MediaLibraryService() {
      * processors are kept in lockstep rather than tracking a role swap.
      */
     private fun applySpatialAudioEnabled() {
-        val enabled = AppSettings.spatialAudio.value && !activeTrackIsDolbyAtmos
+        val requested = AppSettings.spatialAudio.value
+        val route = resolveActiveRouteKind(resolveActiveOutputDevice())
+        val native = requested && android.os.Build.VERSION.SDK_INT >= 32 &&
+            audioManager?.let { systemSpatialActive(it) } == true
+        val mode = spatialMode(requested, activeTrackIsDolbyAtmos, route, native)
+        currentSpatialMode.value = mode
+        val enabled = mode == SpatialMode.STEREO
         spatialAudioProcessorA.enabled = enabled
         spatialAudioProcessorB.enabled = enabled
     }

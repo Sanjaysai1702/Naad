@@ -296,6 +296,7 @@ fun SettingsScreen(
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
+    val spatialMode by com.music.bitchord.playback.currentSpatialMode.collectAsStateWithLifecycle()
     val cacheLimitBytes by AppSettings.audioCacheLimitBytes.collectAsStateWithLifecycle()
     val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
     val downloadQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
@@ -1066,7 +1067,11 @@ fun SettingsScreen(
                         // and a switch reading "on" over an effect that is not
                         // running is the same silent lie the equaliser screen used
                         // to tell.
-                        subtitle = if (playingDolbyAtmos) {
+                        subtitle = if (spatialMode == com.music.bitchord.playback.SpatialMode.SYSTEM) {
+                            "Android spatial processing available on this output"
+                        } else if (spatialMode == com.music.bitchord.playback.SpatialMode.EQUALIZER) {
+                            "Stereo widening unavailable on this output. Use Equalizer."
+                        } else if (playingDolbyAtmos) {
                             stringResource(R.string.spatial_audio_atmos_subtitle)
                         } else {
                             stringResource(R.string.spatial_audio_subtitle)
