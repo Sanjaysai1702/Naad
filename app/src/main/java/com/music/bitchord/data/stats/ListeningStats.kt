@@ -1463,7 +1463,7 @@ internal fun computeListeningStreaks(
     var run = 0
     var prev: LocalDate? = null
     qualifying.forEach { date ->
-        run = if (prev != null && prev!!.plusDays(1) == date) run + 1 else 1
+        run = if (prev?.plusDays(1) == date) run + 1 else 1
         if (run > longest) longest = run
         prev = date
     }
@@ -1475,7 +1475,7 @@ internal fun computeListeningStreaks(
     }
     var current = 0
     if (anchor != null) {
-        var cursor = anchor
+        var cursor: LocalDate = anchor
         while (cursor in qualifying) {
             current++
             cursor = cursor.minusDays(1)
