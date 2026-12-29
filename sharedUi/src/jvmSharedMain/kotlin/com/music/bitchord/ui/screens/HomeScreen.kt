@@ -75,6 +75,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
@@ -1328,9 +1329,14 @@ private fun chartSelection(shelf: HomeShelf): HomeShelf? {
     val options = remember(shelf) { ChartOptions(shelf) }
     var region by rememberSaveable { mutableStateOf<String?>(null) }
     var language by rememberSaveable { mutableStateOf<String?>(null) }
-    Row {
-        chartMenu("All regions", options.regions, region) { region = it }
-        chartMenu("All languages", options.languages, language) { language = it }
+    if (options.regions.isNotEmpty() || options.languages.isNotEmpty()) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (options.regions.isNotEmpty()) chartMenu("All regions", options.regions, region) { region = it }
+            if (options.languages.isNotEmpty()) chartMenu("All languages", options.languages, language) { language = it }
+        }
     }
     val filtered = options.select(region, language)
     if (filtered.isEmpty()) {
@@ -1344,10 +1350,29 @@ private fun chartSelection(shelf: HomeShelf): HomeShelf? {
 private fun chartMenu(label: String, choices: List<String>, selection: String?, choose: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
-        TextButton(onClick = { open = true }) { Text(selection ?: label) }
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                .clickable { open = true }
+                .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = selection ?: label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(label) }, onClick = { choose(null); open = false })
-            if (choices.isEmpty()) Text("No tags supplied for this chart")
             choices.forEach { choice ->
                 DropdownMenuItem(text = { Text(choice) }, onClick = { choose(choice); open = false })
             }

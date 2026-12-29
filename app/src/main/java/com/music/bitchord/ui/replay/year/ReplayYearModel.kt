@@ -146,10 +146,14 @@ class ReplayYear(val data: ReplayYearData) {
     companion object {
         /**
          * Which year's story the button opens on [today], or null when it isn't
-         * up: only December, 1st to 31st, for the year that is ending.
+         * up: December 1st–31st for the ending year, plus the first week of
+         * January (Jan 1st–7th) for the year that just ended.
          */
-        fun yearShown(today: LocalDate): Int? =
-            if (today.month == Month.DECEMBER) today.year else null
+        fun yearShown(today: LocalDate): Int? = when {
+            today.month == Month.DECEMBER -> today.year
+            today.month == Month.JANUARY && today.dayOfMonth <= 7 -> today.year - 1
+            else -> null
+        }
 
         /**
          * The song most played by [artist], other than any in [avoid].

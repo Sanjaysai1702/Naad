@@ -2409,11 +2409,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * history on.
      */
     fun loadHistory() {
+        val identity = listenerKey()
         if (!_signedIn.value) {
-            _history.value = UiState.Error(text(R.string.history_sign_in_required))
+            _history.value = UiState.Loading
+            viewModelScope.launch {
+                val local = runCatching { listenerSummary(ReplayPeriod.ALL_TIME, identity).songs.map { it.song } }.getOrDefault(emptyList())
+                val next = if (local.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(local)
+                if (identity == listenerKey()) _history.value = next
+            }
             return
         }
-        val identity = listenerKey()
         _history.value = UiState.Loading
         viewModelScope.launch {
             val next = YtMusicRepository.history().fold(

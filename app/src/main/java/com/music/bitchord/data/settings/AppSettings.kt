@@ -548,7 +548,7 @@ object AppSettings {
     val hideVolumeBar = MutableStateFlow(false)
 
     /** Hides the drag handle at the top of the main player; dragging down still closes it. */
-    val doubleTapLike = MutableStateFlow(false)
+    val doubleTapLike = MutableStateFlow(true)
     val hidePlayerHandle = MutableStateFlow(false)
 
     /** Hides the device status bar (clock, battery, notifications) while the main player is open. */
@@ -1289,7 +1289,7 @@ object AppSettings {
         )
         stopOnTaskRemoved.value = prefs.getBoolean(KEY_STOP_ON_TASK_REMOVED, true)
         hideVolumeBar.value = prefs.getBoolean(KEY_HIDE_VOLUME_BAR, false)
-        doubleTapLike.value = prefs.getBoolean("double_tap_like", false)
+        doubleTapLike.value = prefs.getBoolean("double_tap_like", true)
         hidePlayerHandle.value = prefs.getBoolean(KEY_HIDE_PLAYER_HANDLE, false)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         hideSongStatus.value = prefs.getBoolean(KEY_HIDE_SONG_STATUS, false)

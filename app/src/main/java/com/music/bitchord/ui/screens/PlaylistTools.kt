@@ -174,6 +174,7 @@ internal fun PlaylistEditor(initial: List<PlaylistMatch>, onDismiss: () -> Unit,
     var editing by remember { mutableStateOf<Int?>(null) }
     var stale by remember { mutableStateOf(false) }
     val missing = rows.count { it.song == null }
+    var missingOnly by remember(initial) { mutableStateOf(missing > 0) }
     val duplicates = remember(rows) { duplicateRows(rows) }
     val index = editing
     if (index != null) {
@@ -187,13 +188,21 @@ internal fun PlaylistEditor(initial: List<PlaylistMatch>, onDismiss: () -> Unit,
         }
         return
     }
+    val visible = rows.indices.filter { !missingOnly || rows[it].song == null }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Review playlist") }, text = {
         Column {
             Text(if (stale) "Playlist changed. Close and open it again." else
                 "$missing missing • ${duplicates.size} duplicates. Tap a song to replace it.")
-            TextButton(onClick = { editing = rows.size }) { Text("Add a missing song") }
+            Row(Modifier.fillMaxWidth()) {
+                TextButton(onClick = { editing = rows.size }) { Text("Add a missing song") }
+                if (missing > 0) TextButton(onClick = { missingOnly = !missingOnly }) {
+                    Text(if (missingOnly) "Show all (${rows.size})" else "Missing only ($missing)")
+                }
+            }
             LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                itemsIndexed(rows) { i, row ->
+                items(visible.size, key = { visible[it] }) { pos ->
+                    val i = visible[pos]
+                    val row = rows[i]
                     val song = row.song
                     val label = when {
                         song == null -> "Missing"
