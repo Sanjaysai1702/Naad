@@ -1,6 +1,8 @@
 package com.music.bitchord
 
 import androidx.media3.common.Player
+import com.music.bitchord.playback.isQueueUndoSubsequence
+import com.music.bitchord.playback.canExtendAutoplay
 import com.music.bitchord.playback.MAX_QUEUE_HISTORY
 import com.music.bitchord.playback.LastPlayed
 import com.music.bitchord.playback.queueHistoryTrimCount
@@ -13,6 +15,18 @@ import org.junit.Test
 import java.lang.reflect.Proxy
 
 class QueueHistoryTest {
+    @Test fun duplicateOccurrencesRemainDistinctAfterEdits() {
+        val first = com.music.bitchord.data.model.Song("same","Title","Artist",null)
+        val second = first.copy()
+        val middle = first.copy(videoId = "other")
+        val before = listOf(first,middle,second)
+        assertEquals(true, isQueueUndoSubsequence(listOf(middle,second), before))
+        assertEquals(false,isQueueUndoSubsequence(listOf(middle,first), before))
+        assertEquals(false,isQueueUndoSubsequence(listOf(second,first,middle), before))
+        assertEquals(true,canExtendAutoplay(Player.REPEAT_MODE_OFF))
+        assertEquals(false,canExtendAutoplay(Player.REPEAT_MODE_ONE))
+        assertEquals(false,canExtendAutoplay(Player.REPEAT_MODE_ALL))
+    }
 
     @Test
     fun `history retains at most twenty five songs`() {

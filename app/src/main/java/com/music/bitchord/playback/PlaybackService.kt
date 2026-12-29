@@ -3699,12 +3699,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Whether reinsertion alone can recover the snapshot without touching the decoder/clock. */
-    private fun isQueueUndoSubsequence(held: List<MediaItem>, original: List<MediaItem>): Boolean {
-        var next = 0
-        original.forEach { if (next < held.size && held[next] === it) next++ }
-        return next == held.size
-    }
-
     private suspend fun undoQueueEdit(args: Bundle): Boolean {
         checkQueueUndoValidity()
         val edit = queueUndoEdit ?: return false
@@ -4340,7 +4334,7 @@ class PlaybackService : MediaLibraryService() {
         if (isQueueUndoRestoring(exoPlayer)) return
         val party = ListenTogether.state.value
         if (!autoplayEnabled(party) ||
-            exoPlayer.repeatMode == Player.REPEAT_MODE_ALL ||
+            !canExtendAutoplay(exoPlayer.repeatMode) ||
             (party.inParty && autoplaySupplierId(party) != party.you?.memberId)
         ) {
             return
@@ -4372,7 +4366,7 @@ class PlaybackService : MediaLibraryService() {
                 val activePlayer = player ?: return@launch
                 val activeParty = ListenTogether.state.value
                 if (!autoplayEnabled(activeParty) ||
-                    activePlayer.repeatMode == Player.REPEAT_MODE_ALL ||
+                    !canExtendAutoplay(activePlayer.repeatMode) ||
                     activePlayer.currentMediaItem?.mediaId != current.videoId ||
                     (activeParty.inParty && autoplaySupplierId(activeParty) != activeParty.you?.memberId)
                 ) {
@@ -4404,7 +4398,7 @@ class PlaybackService : MediaLibraryService() {
                 val latestPlayer = player ?: return@launch
                 val latestParty = ListenTogether.state.value
                 if (!autoplayEnabled(latestParty) ||
-                    latestPlayer.repeatMode == Player.REPEAT_MODE_ALL ||
+                    !canExtendAutoplay(latestPlayer.repeatMode) ||
                     latestPlayer.currentMediaItem?.mediaId != current.videoId ||
                     (latestParty.inParty && autoplaySupplierId(latestParty) != latestParty.you?.memberId)
                 ) {
@@ -12513,3 +12507,11 @@ internal fun isControllerAllowed(
     automotive ||
     autoCompanion ||
     packageName in TRUSTED_CONTROLLER_PACKAGES
+
+internal fun <T : Any> isQueueUndoSubsequence(held: List<T>, original: List<T>): Boolean {
+    var next = 0
+    original.forEach { if (next < held.size && held[next] === it) next++ }
+    return next == held.size
+}
+
+internal fun canExtendAutoplay(repeatMode: Int) = repeatMode == Player.REPEAT_MODE_OFF
