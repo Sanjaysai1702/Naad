@@ -939,23 +939,52 @@ object ListeningStats {
      * Copies are folded, never the entries passed in.
      */
     internal fun foldAlbumsByTitle(albums: Collection<NameEntry>): List<NameEntry> {
+        val sorted = albums.sortedWith(
+            compareByDescending<NameEntry> { !it.id.isNullOrBlank() }
+                .thenByDescending { it.ms }
+                .thenBy { it.id.orEmpty() }
+                .thenBy { it.name },
+        )
         val folded = LinkedHashMap<String, NameEntry>()
-        val byId = HashMap<String, String>()
-        albums
-            .sortedWith(compareByDescending<NameEntry> { !it.id.isNullOrBlank() }.thenByDescending { it.ms })
-            .forEach { entry ->
-                val idKey = entry.id?.trim()?.takeIf { it.isNotEmpty() }
-                val titleKey = albumKey(entry.name, entry.sub.orEmpty())
-                val key = idKey?.let { byId[it] } ?: titleKey
-                val existing = folded[key]
-                if (existing == null) {
-                    folded[key] = entry.copy(days = entry.days.mapValuesTo(mutableMapOf()) { it.value.copy() })
-                    if (idKey != null) byId[idKey] = key
-                } else {
-                    existing.absorb(entry)
-                    if (idKey != null && idKey !in byId) byId[idKey] = key
-                }
+        val titleToIds = HashMap<String, MutableSet<String>>()
+        val missing = ArrayList<NameEntry>()
+
+        // Pass 1: group every identified release strictly by its stable album ID.
+        for (entry in sorted) {
+            val idKey = entry.id?.trim()?.takeIf { it.isNotEmpty() }
+            if (idKey == null) {
+                missing += entry
+                continue
             }
+            val key = "id:$idKey"
+            val titleKey = albumKey(entry.name, entry.sub.orEmpty())
+            if (entry.name.isNotBlank()) {
+                titleToIds.getOrPut(titleKey) { LinkedHashSet() }.add(key)
+            }
+            val existing = folded[key]
+            if (existing == null) {
+                folded[key] = entry.copy(days = entry.days.mapValuesTo(mutableMapOf()) { it.value.copy() })
+            } else {
+                existing.absorb(entry)
+            }
+        }
+
+        // Pass 2: attach ID-less records only when metadata matches exactly one known ID.
+        for (entry in missing) {
+            val titleKey = albumKey(entry.name, entry.sub.orEmpty())
+            val candidates = if (entry.name.isBlank()) null else titleToIds[titleKey]
+            val key = when {
+                candidates != null && candidates.size == 1 -> candidates.first()
+                entry.name.isBlank() && entry.sub.isNullOrBlank() -> "unknown"
+                else -> "title:$titleKey"
+            }
+            val existing = folded[key]
+            if (existing == null) {
+                folded[key] = entry.copy(days = entry.days.mapValuesTo(mutableMapOf()) { it.value.copy() })
+            } else {
+                existing.absorb(entry)
+            }
+        }
         return folded.values.toList()
     }
 

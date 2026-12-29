@@ -1697,7 +1697,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var chartRegion = Innertube.currentRegion
     private var homeCheckMs = android.os.SystemClock.elapsedRealtime()
 
+    private fun isPowerSaveMode(): Boolean =
+        (getApplication<Application>().getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true
+
     fun onHomeShown() {
+        if (isPowerSaveMode()) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (chartsDue(now, homeCheckMs) && _home.value is UiState.Success &&
             _selectedHomeChip.value == null && !_homeLoadingMore.value && _homePendingShelves.value == 0 &&
@@ -2755,6 +2759,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchRequests
             .collectLatest { request ->
                 if (request == null || request.requestId != newestRequestId.get()) return@collectLatest
+                val personalizationAtStart = ListeningStats.personalizationEnabled.value
                 val key = cacheKey(request.query, request.filter)
                 if (request.filter.requiresAuth && !_signedIn.value) {
                     _results.value = UiState.Error(text(R.string.library_sign_in_description))
@@ -2789,11 +2794,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             YtMusicRepository.search(request.query, SearchFilter.SONGS)
                         }
                     } else primary
-                    val plays = listenerSummary(ReplayPeriod.ALL_TIME, listenerKey())
-                        .songs.associate { it.song.videoId to it.plays }
+                    val plays = if (personalizationAtStart && ListeningStats.personalizationEnabled.value) {
+                        listenerSummary(ReplayPeriod.ALL_TIME, listenerKey())
+                            .songs.associate { it.song.videoId to it.plays }
+                    } else emptyMap()
                     distinctSearchRows(extra.first + rankSearchRows(request.query, candidates, plays, showTopCard = request.filter == SearchFilter.ALL) + extra.second)
                 }
-                if (request.requestId != newestRequestId.get()) return@collectLatest
+                if (request.requestId != newestRequestId.get() || personalizationAtStart != ListeningStats.personalizationEnabled.value) return@collectLatest
                 if (rows.isEmpty()) {
                     _results.value = UiState.Error(result.exceptionOrNull()?.friendly() ?: text(R.string.no_results))
                     return@collectLatest

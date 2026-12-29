@@ -67,6 +67,44 @@ object Downloader {
      *   full size. Never called with a total of zero.
      * @return how many bytes were written.
      */
+    internal enum class RangeResumeAction { APPEND, RESTART_FROM_ZERO, COMPLETE, FAIL }
+
+    internal fun validateRangeResponse(
+        code: Int,
+        contentRange: String?,
+        expectedStart: Long,
+        expectedTotal: Long,
+        expectedEtag: String? = null,
+        responseEtag: String? = null,
+    ): RangeResumeAction {
+        if (!expectedEtag.isNullOrBlank() && !responseEtag.isNullOrBlank() && expectedEtag != responseEtag) {
+            return RangeResumeAction.RESTART_FROM_ZERO
+        }
+        return when (code) {
+            206 -> {
+                val match = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
+                    .matchEntire(contentRange?.trim().orEmpty())
+                    ?: return RangeResumeAction.RESTART_FROM_ZERO
+                val start = match.groupValues[1].toLongOrNull() ?: return RangeResumeAction.RESTART_FROM_ZERO
+                val totalRaw = match.groupValues[3]
+                val totalOk = totalRaw == "*" || totalRaw.toLongOrNull() == expectedTotal
+                if (start == expectedStart && totalOk) RangeResumeAction.APPEND
+                else RangeResumeAction.RESTART_FROM_ZERO
+            }
+            200 -> if (expectedStart == 0L) RangeResumeAction.APPEND else RangeResumeAction.RESTART_FROM_ZERO
+            416 -> {
+                val total = Regex("""bytes\s+\*/(\d+)""", RegexOption.IGNORE_CASE)
+                    .matchEntire(contentRange?.trim().orEmpty())
+                    ?.groupValues?.get(1)?.toLongOrNull()
+                if (total != null && total == expectedTotal && expectedStart == expectedTotal) {
+                    RangeResumeAction.COMPLETE
+                } else {
+                    RangeResumeAction.RESTART_FROM_ZERO
+                }
+            }
+            else -> RangeResumeAction.FAIL
+        }
+    }
     suspend fun fetch(
         videoId: String,
         stream: StreamResolver.Stream,
@@ -74,11 +112,13 @@ object Downloader {
         requireM4a: Boolean,
         sink: OutputStream,
         onProgress: (written: Long, total: Long) -> Unit,
+        startOffset: Long = 0L,
+        expectedEtag: String? = null,
     ): Long = withContext(Dispatchers.IO) {
         var url = stream.url
         val total = contentLength(url) ?: error("Track unavailable: no length to fetch")
 
-        var position = 0L
+        var position = startOffset.coerceIn(0L, total)
         var reresolved = false
         val buffer = ByteArray(BUFFER_BYTES)
 
@@ -116,7 +156,12 @@ object Downloader {
             }
 
             response.use {
-                if (it.code !in 200..299) error("Download failed (HTTP ${it.code})")
+                when (validateRangeResponse(it.code, it.header("Content-Range"), position, total, expectedEtag, it.header("ETag"))) {
+                    RangeResumeAction.COMPLETE -> return@withContext total
+                    RangeResumeAction.RESTART_FROM_ZERO -> error("Server refused safe resume at ${position}B (HTTP ${it.code})")
+                    RangeResumeAction.FAIL -> error("Download failed (HTTP ${it.code})")
+                    RangeResumeAction.APPEND -> Unit
+                }
                 val body = it.body ?: error("Download failed: empty response")
                 val source = body.byteStream()
                 var readForChunk = 0L
@@ -175,6 +220,8 @@ object Downloader {
         headers: Map<String, String>,
         sink: OutputStream,
         onProgress: (written: Long, total: Long) -> Unit,
+        startOffset: Long = 0L,
+        expectedEtag: String? = null,
     ): Long = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url)
             .apply { headers.forEach { (name, value) -> header(name, value) } }

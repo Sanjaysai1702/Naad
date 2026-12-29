@@ -32,15 +32,15 @@ class ReplayAlbumFoldTest {
     }
 
     @Test
-    fun `two ids for the same record fold, matching title and artist case-insensitively`() {
+    fun `two distinct album ids stay separate even with matching title and artist`() {
         val a = album("MPREb_a", "Mexico", "Karan Aujla", ms = 3_000, plays = 1)
         val b = album("MPREb_b", "MEXICO", "karan aujla", ms = 1_000, plays = 1)
 
         val folded = ListeningStats.foldAlbumsByTitle(listOf(b, a))
 
-        assertEquals(1, folded.size)
-        assertEquals("MPREb_a", folded.single().id)
-        assertEquals(4_000L, folded.single().ms)
+        assertEquals(2, folded.size)
+        assertEquals(setOf("MPREb_a", "MPREb_b"), folded.map { it.id }.toSet())
+        assertEquals(4_000L, folded.sumOf { it.ms })
     }
 
     @Test

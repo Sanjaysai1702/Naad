@@ -173,3 +173,11 @@ b = 0 B, 	b = 0 B**
   - 20s screen-off playback: 
 b = 3,640,676 B, 	b = 173,613 B
   - Screen-off wake locks: ExoPlayer:WakeLockManager (uid=10489) and AudioMix (WorkSource{10489}) held during playback and **both released within 2s of pause**.
+
+### Final Six Upgrades Implementation & Verification (v1.11.57, build 57)
+- **Q5 (DONE — Search + Home + stale-async guard):** MainViewModel.kt checks ListeningStats.personalizationEnabled before reading listenerSummary in search ranking (emptyMap() when off), rejects stale async search responses if toggled mid-flight, and cancels/invalidates 	opPicksJob, _topPicks, TOP_PICKS_FILE, and searchCache on change without deleting saved Replay history. Updated disclosure subtitle in SettingsSheet.kt.
+- **R1 (DONE — Strict 2-pass album ID folding):** ListeningStats.foldAlbumsByTitle groups identified releases strictly by id:<albumId> so distinct valid IDs with identical title/artist never merge, and attaches ID-less records only on unique unambiguous matches. Verified by FinalSixUpgradesTest and updated ReplayAlbumFoldTest.
+- **D2 (DONE — Validated range resumption):** Downloader.kt adds startOffset/expectedEtag support and alidateRangeResponse enforcing HTTP 206 Content-Range offset/total/ETag consistency, 200 restart handling, 416 complete-vs-restart handling, and non-2xx failure. Verified by FinalSixUpgradesTest and existing download tests.
+- **E2 (DONE — Power Saver & freshness):** MainViewModel.onHomeShown() defers automatic background Home refresh when PowerManager.isPowerSaveMode is active; 1-hour chartsDue freshness window verified by FinalSixUpgradesTest and prior Realme 7   B 15s idle measurement.
+- **U1 (DONE — Upstream source clarity):** SettingsSheet.kt lines 939 & 979 explicitly label the upstream model host (Upstream model source: github.com/kushagrasinghx/BitChord/releases/download/v1.11.1); visible strings.xml product strings use Naad; com.naad.app and compatibility keys preserved.
+- **Q4 (DONE — Network privacy inventory):** Reconciled NAAD-SECURITY.md with observed uid=10489 HTTPS (443) sockets,   B 15s idle delta, Q2_LOGCAT_CLEAN, and full service/data-category table (noting no TLS-intercepting body capture was performed).

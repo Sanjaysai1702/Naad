@@ -936,7 +936,7 @@ fun SettingsScreen(
                                     R.string.automix_models_downloading,
                                     modelMb,
                                     (model.fraction * 100).toInt(),
-                                ) + " · github.com/kushagrasinghx/BitChord/releases/download/v1.11.1",
+                                ) + " · Upstream model source: github.com/kushagrasinghx/BitChord/releases/download/v1.11.1",
                                 stringResource(R.string.cancel),
                             )
                         },
@@ -976,7 +976,7 @@ fun SettingsScreen(
                         subtitleContent = {
                             SubtitleWithAction(
                                 stringResource(R.string.automix_model_missing) +
-                                    " (${(AutomixModels.missingBytes / 1_000_000).toInt()} MB · github.com/kushagrasinghx/BitChord/releases/download/v1.11.1)",
+                                    " (${(AutomixModels.missingBytes / 1_000_000).toInt()} MB · Upstream model source: github.com/kushagrasinghx/BitChord/releases/download/v1.11.1)",
                                 stringResource(R.string.automix_model_download, (AutomixModels.missingBytes / 1_000_000).toInt()),
                             )
                         },
@@ -1791,7 +1791,7 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.History,
                     title = privacyTitle,
-                    subtitle = "Records listening and personalizes Home & search. Turning off keeps saved history until deleted.",
+                    subtitle = "Use listening activity to personalize search, Home and mixes. Turning this off stops local personalization and preserves existing listening history.",
                     trailing = {
                         IosSwitch(
                             checked = personalizationEnabled,
