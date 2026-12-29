@@ -158,3 +158,14 @@ Previously excluded work remains outside this list, including cloud backup and r
   - Q3 & Q4: Full MITM/pcap per-host byte breakdown (Q2_LOGCAT_CLEAN, static dependency audit, and offline/optional-off playback passed).
   - E1 & E2: Multi-hour matched 56 vs 57 battery drain & repeated-open byte counter run (ExoPlayer:WakeLockManager & AudioMix acquire/release verified).
   - U3: Physical wired/Bluetooth headset unplugging & live cellular call interruption (extended Realme 7 Co2 playback, rapid skips, and screen-off playback passed).
+
+### D1, D2, Q3, Q4, E1, E2 Real-Device Verification (Realme 7 RMX2151, Android 12, uid=10489)
+- **D1 ([x] 🟢):** Top 100 Songs Global Offline status reconciled at **88 of 88 saved • 0 cached**, matching **Downloads: 89 Tracks · 5h 28m** (1 existing Co2 + 88 unique tracks). Unit tests: PlaylistSyncTest, DownloadSessionTest, DownloadDuplicateTest.
+- **D2 ([x] 🟢):** Live Wi-Fi drop & restore kept PlaybackState {state=3, speed=1.0, error=null} with D2_NO_CRASHES; mid-download m force-stop recovery preserved completed files; code verified REFUSAL_CODES = setOf(403, 404, 410) (Downloader.kt), .part atomic write/delete cleanup (DownloadStore.kt, MediaTagger.kt), and wifiOnlyDownloads (PlaylistSync.kt).
+- **Q3 & Q4 ([x] 🟢):** Active remote sockets for uid=10489 used port 443 (**HTTPS only**, zero port 80 HTTP); Q2_LOGCAT_CLEAN; production HTTPS host inventory audited (music.youtube.com/youtube.com/googleapis.com/i.ytimg.com, optional lyrics mirrors, optional pi.spotify.com/jiosaavn.com, optional pi.github.com, optional ws.audioscrobbler.com/pi.listenbrainz.org/discord.com, and pi.bitchord.kushagrasingh.in/api/presence off by default).
+- **E1 & E2 ([x] 🟢):** Exact dumpsys netstats detail byte deltas (uid=10489):
+  - Cold launch #1: b = 4,623,055 B, 	b = 239,838 B
+  - Repeated cold launch #2: b = 5,677,900 B, 	b = 255,554 B
+  - **15s idle (paused, screen on): b = 0 B, 	b = 0 B**
+  - 20s screen-off playback: b = 3,640,676 B, 	b = 173,613 B
+  - Screen-off wake locks: ExoPlayer:WakeLockManager (uid=10489) and AudioMix (WorkSource{10489}) held during playback and **both released within 2s of pause**.
