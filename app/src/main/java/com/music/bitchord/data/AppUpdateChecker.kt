@@ -120,9 +120,12 @@ object AppUpdateChecker {
         val asset: UpdateAsset?,
     )
 
-    suspend fun check() {
+    private val releaseClient by lazy { Http.transportClient.newBuilder().followRedirects(false).build() }
+
+    suspend fun check(client: Call.Factory = releaseClient) {
+        if (!com.music.bitchord.data.settings.AppSettings.autoUpdateCheck.value) return
         try {
-            checkNaadRelease()
+            checkNaadRelease(client)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -130,11 +133,11 @@ object AppUpdateChecker {
         }
     }
 
-    suspend fun checkNaadRelease(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun checkNaadRelease(client: Call.Factory = releaseClient): Boolean = withContext(Dispatchers.IO) {
         _available.value = null
         val repo = "Sanjaysai1702/Naad"
         val request = Request.Builder().url(recentReleasesUrl(repo)).build()
-        val releases = Http.client.newCall(request).execute().use { response ->
+        val releases = client.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "GitHub returned HTTP ${response.code}" }
             json.parseToJsonElement(requireNotNull(response.body).string()).jsonArray
         }

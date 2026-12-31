@@ -77,7 +77,7 @@ object Downloader {
         expectedEtag: String? = null,
         responseEtag: String? = null,
     ): RangeResumeAction {
-        if (!expectedEtag.isNullOrBlank() && !responseEtag.isNullOrBlank() && expectedEtag != responseEtag) {
+        if (!expectedEtag.isNullOrBlank() && expectedEtag != responseEtag) {
             return RangeResumeAction.RESTART_FROM_ZERO
         }
         return when (code) {
@@ -87,7 +87,8 @@ object Downloader {
                     ?: return RangeResumeAction.RESTART_FROM_ZERO
                 val start = match.groupValues[1].toLongOrNull() ?: return RangeResumeAction.RESTART_FROM_ZERO
                 val totalRaw = match.groupValues[3]
-                val totalOk = totalRaw == "*" || totalRaw.toLongOrNull() == expectedTotal
+                val end = match.groupValues[2].toLongOrNull() ?: return RangeResumeAction.RESTART_FROM_ZERO
+                val totalOk = totalRaw.toLongOrNull() == expectedTotal && end in start until expectedTotal
                 if (start == expectedStart && totalOk) RangeResumeAction.APPEND
                 else RangeResumeAction.RESTART_FROM_ZERO
             }
@@ -119,79 +120,70 @@ object Downloader {
         expectedEtag: String? = null,
         onProgress: (written: Long, total: Long) -> Unit = { _, _ -> },
     ): Long = withContext(Dispatchers.IO) {
-        val startOffset = if (partFile.exists()) partFile.length() else 0L
-        val etagFile = java.io.File(partFile.parentFile, "${partFile.name}.etag")
-        val resolvedEtag = expectedEtag
-            ?: if (startOffset > 0L && etagFile.exists()) etagFile.readText().trim().takeIf { it.isNotEmpty() } else null
-        val reqBuilder = Request.Builder().url(url)
-            .apply { headers.forEach { (k, v) -> header(k, v) } }
-        if (startOffset > 0L) reqBuilder.header("Range", "bytes=$startOffset-")
-        Http.client.newCall(reqBuilder.build()).awaitResponse().use { response ->
-            val responseEtag = response.header("ETag")?.trim()?.takeIf { it.isNotEmpty() }
-            val total = when (response.code) {
-                206 -> response.header("Content-Range")?.substringAfter('/', "")?.toLongOrNull() ?: expectedTotal
-                200 -> response.header("Content-Length")?.toLongOrNull() ?: expectedTotal
-                416 -> response.header("Content-Range")?.substringAfter('/', "")?.toLongOrNull() ?: expectedTotal
-                else -> expectedTotal
-            } ?: error("Download failed (HTTP ${response.code}): unknown total length")
-            when (validateRangeResponse(response.code, response.header("Content-Range"), startOffset, total, resolvedEtag, responseEtag)) {
-                RangeResumeAction.COMPLETE -> {
-                    etagFile.delete()
-                    return@withContext total
-                }
-                RangeResumeAction.FAIL -> error("Download failed (HTTP ${response.code})")
-                RangeResumeAction.RESTART_FROM_ZERO -> {
-                    // Server ignored Range (200) or range/validator mismatched: restart safely from 0.
-                    if (response.code == 200) {
-                        if (responseEtag != null) etagFile.writeText(responseEtag) else etagFile.delete()
-                        val body = response.body ?: error("Download failed: empty response")
-                        java.io.FileOutputStream(partFile, false).use { out ->
-                            val buf = ByteArray(BUFFER_BYTES)
-                            var written = 0L
-                            val src = body.byteStream()
-                            while (true) {
-                                coroutineContext.ensureActive()
-                                val n = src.read(buf)
-                                if (n == -1) break
-                                out.write(buf, 0, n)
-                                written += n
-                                onProgress(written, total)
-                            }
-                            out.flush()
-                            if (written >= total) etagFile.delete()
-                            return@withContext written
-                        }
-                    }
-                    partFile.delete()
-                    etagFile.delete()
-                    error("Server refused safe resume at ${startOffset}B (HTTP ${response.code})")
-                }
-                RangeResumeAction.APPEND -> {
-                    if (responseEtag != null && (resolvedEtag == null || resolvedEtag == responseEtag)) {
-                        etagFile.writeText(responseEtag)
-                    }
-                    val body = response.body ?: error("Download failed: empty response")
-                    val append = response.code == 206 && startOffset > 0L
-                    java.io.FileOutputStream(partFile, append).use { out ->
-                        val buf = ByteArray(BUFFER_BYTES)
-                        var written = if (append) startOffset else 0L
-                        val src = body.byteStream()
-                        while (true) {
-                            coroutineContext.ensureActive()
-                            val n = src.read(buf)
-                            if (n == -1) break
-                            out.write(buf, 0, n)
-                            written += n
-                            onProgress(written, total)
-                        }
-                        out.flush()
-                        if (written >= total) etagFile.delete()
-                        return@withContext written
-                    }
-                }
+        val tagFile = java.io.File(partFile.path + ".etag")
+        val tag = (expectedEtag ?: tagFile.takeIf { it.isFile }?.readText())?.takeIf(::strongTag)
+        val offset = if (tag != null) partFile.length() else 0L
+        val request = Request.Builder().url(url).apply {
+            headers.forEach { (k, v) -> header(k, v) }
+            removeHeader("Range")
+            removeHeader("If-Range")
+            header("Accept-Encoding", "identity")
+            if (offset > 0) header("Range", "bytes=$offset-").header("If-Range", checkNotNull(tag))
+        }.build()
+        Http.client.newCall(request).awaitResponse().use { response ->
+            val remote = response.header("ETag")?.takeIf(::strongTag)
+            val range = response.header("Content-Range")
+            val body = requireNotNull(response.body)
+            val length = body.contentLength()
+            val total = if (response.code == 200) length.takeIf { it > 0 } ?: expectedTotal
+                else range?.substringAfter('/')?.toLongOrNull()
+            if (response.code !in listOf(200, 206, 416)) throw IOException("Download HTTP ${response.code}")
+            val valid = when (response.code) {
+                200 -> true
+                416 -> offset > 0 && total == offset && tag == remote && range == "bytes */$offset"
+                else -> total != null && (expectedTotal == null || expectedTotal == total) &&
+                    validateRangeResponse(206, range, offset, total, if (offset > 0) tag else null, remote) == RangeResumeAction.APPEND &&
+                    range?.substringBefore('/')?.substringAfter('-')?.toLongOrNull() == total - 1 &&
+                    (length == -1L || length == total - offset)
             }
+            if (!valid) {
+                tagFile.delete()
+                partFile.delete()
+                throw IOException("Representation changed. Restart transfer")
+            }
+            if (response.code == 416) {
+                tagFile.delete()
+                return@withContext offset
+            }
+            val append = response.code == 206 && offset > 0
+            var written = if (append) offset else 0L
+            java.io.FileOutputStream(partFile, append).use { out ->
+                if (remote == null) tagFile.delete() else tagFile.writeText(remote)
+                val src = body.byteStream()
+                val buffer = ByteArray(BUFFER_BYTES)
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val read = src.read(buffer)
+                    if (read == -1) break
+                    if (total != null && written + read > total) error("Oversized response")
+                    out.write(buffer, 0, read)
+                    written += read
+                    com.music.bitchord.data.MonthlyAudio.downloaded(read.toLong())
+                    onProgress(written, total ?: 0L)
+                }
+                out.fd.sync()
+            }
+            if (written <= 0 || total != null && written != total) throw IOException("Incomplete transfer")
+            tagFile.delete()
+            written
         }
     }
+
+    internal class ChangedRepresentation : IOException("Changed representation")
+
+    internal fun strongTag(value: String) = value.length in 3..512 && value.first() == '"' &&
+        value.last() == '"' && value.substring(1, value.lastIndex).all { it.code in 33..126 && it != '"' }
+
     suspend fun fetch(
         videoId: String,
         stream: StreamResolver.Stream,
@@ -201,11 +193,14 @@ object Downloader {
         onProgress: (written: Long, total: Long) -> Unit,
         startOffset: Long = 0L,
         expectedEtag: String? = null,
+        saveTag: (String) -> Unit = {},
     ): Long = withContext(Dispatchers.IO) {
         var url = stream.url
         val total = contentLength(url) ?: error("Track unavailable: no length to fetch")
 
-        var position = startOffset.coerceIn(0L, total)
+        if (startOffset !in 0 until total) throw ChangedRepresentation()
+        var position = startOffset
+        var validator = expectedEtag
         var reresolved = false
         val buffer = ByteArray(BUFFER_BYTES)
 
@@ -243,9 +238,13 @@ object Downloader {
             }
 
             response.use {
-                when (validateRangeResponse(it.code, it.header("Content-Range"), position, total, expectedEtag, it.header("ETag"))) {
+                if (position == 0L) {
+                    validator = it.header("ETag")?.takeIf(::strongTag)
+                    validator?.let(saveTag)
+                }
+                when (validateRangeResponse(it.code, it.header("Content-Range"), position, total, validator, it.header("ETag"))) {
                     RangeResumeAction.COMPLETE -> return@withContext total
-                    RangeResumeAction.RESTART_FROM_ZERO -> error("Server refused safe resume at ${position}B (HTTP ${it.code})")
+                    RangeResumeAction.RESTART_FROM_ZERO -> throw ChangedRepresentation()
                     RangeResumeAction.FAIL -> error("Download failed (HTTP ${it.code})")
                     RangeResumeAction.APPEND -> Unit
                 }

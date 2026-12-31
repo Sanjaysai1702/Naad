@@ -131,7 +131,7 @@ class ScrobbleManager(
                 )
             }.onFailure { throwable ->
                 if (throwable is CancellationException) throw throwable
-                Log.e(TAG, "Failed to queue scrobble: ${song.title}", throwable)
+                Log.e(TAG, "Failed to queue scrobble")
             }
         }
     }
@@ -146,10 +146,10 @@ class ScrobbleManager(
                     album = song.albumName,
                     duration = song.durationText?.let { parseDurationSeconds(it) },
                 ).onSuccess {
-                    Log.d(TAG, "Updated now playing: ${song.title}")
+                    Log.d(TAG, "Updated now playing")
                 }.onFailure { throwable ->
                     if (throwable is CancellationException) throw throwable
-                    Log.e(TAG, "Failed to update now playing: ${song.title}", throwable)
+                    Log.e(TAG, "Failed to update now playing")
                 }
         }
     }

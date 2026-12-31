@@ -32,6 +32,7 @@ internal class FeedRefreshController(
         var inFlight: Job? = null,
         var lastSuccessMs: Long = Long.MIN_VALUE,
         var failureCount: Int = 0,
+        var retryAt: Long = 0,
     )
 
     private val states = ConcurrentHashMap<Key, State>()
@@ -43,18 +44,47 @@ internal class FeedRefreshController(
      * @return the active [Job] when a new network operation was launched, or `null` when
      *   suppressed (already in flight, fresh cache, offline, Battery Saver/metered, or retry cap).
      */
+    // A first screen has no cached content to fall back to. Power policy only
+    // defers background refreshes. Offline, empty and stalled loads must settle.
+    fun loadScreen(
+        scope: CoroutineScope,
+        kind: Kind,
+        identity: String?,
+        cached: Boolean,
+        manual: Boolean,
+        unavailable: (offline: Boolean) -> Unit,
+        load: suspend () -> Boolean,
+    ): Job? {
+        if (!isOnline()) {
+            if (!cached) unavailable(true)
+            return null
+        }
+        return trigger(scope, kind, identity, manual || !cached, cached, onlineChecked = true) {
+            val ok = try {
+                kotlinx.coroutines.withTimeoutOrNull(12_000L) { load() } == true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (!ok && !cached) unavailable(!isOnline())
+            ok
+        }
+    }
+
     fun trigger(
         scope: CoroutineScope,
         kind: Kind,
         accountId: String?,
         manual: Boolean = false,
         hasCachedData: Boolean = false,
+        onlineChecked: Boolean = false,
         block: suspend () -> Boolean,
     ): Job? {
         if (!manual) {
             if (isPowerSaveMode() || isMetered()) return null
         }
-        if (!isOnline()) return null
+        if (!onlineChecked && !isOnline()) return null
 
         val key = Key(kind, accountId)
         synchronized(lock) {
@@ -74,10 +104,13 @@ internal class FeedRefreshController(
                     state.lastSuccessMs != Long.MIN_VALUE &&
                     (now - state.lastSuccessMs) in 0 until kind.freshnessMs
                 if (isFresh) return null
-                if (state.failureCount >= maxRetries) return null
+                if (state.failureCount >= maxRetries) {
+                    if (now < state.retryAt) return null
+                    state.failureCount = 0
+                }
             }
 
-            val job = scope.launch {
+            val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
                     val ok = block()
                     synchronized(lock) {
@@ -94,6 +127,7 @@ internal class FeedRefreshController(
                     synchronized(lock) { state.failureCount += 1 }
                 } finally {
                     synchronized(lock) {
+                        if (state.failureCount >= maxRetries) state.retryAt = clockMs() + 60_000L
                         if (state.inFlight === coroutineContext[Job]) {
                             state.inFlight = null
                         }
@@ -101,6 +135,7 @@ internal class FeedRefreshController(
                 }
             }
             state.inFlight = job
+            job.start()
             return job
         }
     }

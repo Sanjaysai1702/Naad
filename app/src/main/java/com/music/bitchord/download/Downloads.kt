@@ -50,6 +50,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.OutputStream
 import java.io.File
+import kotlinx.coroutines.ensureActive
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -405,6 +406,14 @@ object Downloads {
             running.remove(videoId)
         }
         job?.cancel()
+        appContext?.let { context ->
+            enqueueScope.launch {
+                job?.join()
+                synchronized(lock) {
+                    if (videoId !in pending && videoId !in running) staging(context, videoId).discard()
+                }
+            }
+        }
         clear(videoId)
         // A download the user called off is not something they need reminding to
         // check on, so it leaves the manager rather than sitting in it as a
@@ -1184,18 +1193,24 @@ object Downloads {
         DownloadSession.running(id, 0f)
 
         try {
-            val plan = prepare(context, song)
-            // The manager is showing the row that was tapped, which for a music
-            // video is the wrong title and the wrong cover for the file actually
-            // being written. Corrected here rather than left to disagree with
-            // the notification and with the Downloads page afterwards.
-            DownloadSession.retitle(id, plan.track)
-            transfer(context, song, plan)
+            for (attempt in 0..2) {
+                try {
+                    check(AppSettings.downloadsAllowedNow || servableFromCache(id)) { "Waiting for Wi-Fi" }
+                    val plan = prepare(context, song)
+                    DownloadSession.retitle(id, plan.track)
+                    transfer(context, song, plan)
+                    break
+                } catch (failure: java.io.IOException) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    if (attempt == 2 || !AppSettings.downloadsAllowedNow) throw failure
+                    kotlinx.coroutines.delay(500L shl attempt)
+                }
+            }
         } catch (e: CancellationException) {
             clear(id)
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "download failed for $id: ${e.message}", e)
+            Log.w(TAG, "Download failed: ${e.javaClass.simpleName}")
             fail(id, e.friendly())
         }
     }
@@ -1312,6 +1327,9 @@ object Downloads {
      */
     private const val SPACE_RECHECK_BYTES = 8L * 1024 * 1024
 
+    private fun staging(context: Context, id: String) =
+        DownloadTransfer(File(context.noBackupFilesDir, "active-downloads"), id) { AppSettings.downloadsAllowedNow }
+
     private suspend fun transfer(context: Context, song: Song, plan: Prepared) {
         val id = song.videoId
         val track = plan.track
@@ -1366,7 +1384,7 @@ object Downloads {
                 val manifest = route.offlineHls
                 if (manifest != null) {
                     val onSegment: (Long, Long) -> Unit = { written, total ->
-                        val fraction = written.toFloat() / total
+                        val fraction = if (total > 0) (written.toFloat() / total).coerceAtMost(0.99f) else 0f
                         _active.update { it + (id to DownloadState.Running(fraction)) }
                         DownloadSession.running(id, fraction)
                     }
@@ -1400,12 +1418,9 @@ object Downloads {
 
                 // Reservation and allocation happen together, so two workers
                 // finishing the same artist/title cannot choose one name.
-                val destination = DownloadStore.reserveAndBegin(context, name, route.mimeType, preserveExistingPart = true)
-                pending = destination
-                val resumeOffset = destination.existingBytes
                 var checkedAt = 0L
                 val onProgress: (Long, Long) -> Unit = { written, total ->
-                    val fraction = written.toFloat() / total
+                    val fraction = if (total > 0) (written.toFloat() / total).coerceAtMost(0.99f) else 0f
                     _active.update { it + (id to DownloadState.Running(fraction)) }
                     DownloadSession.running(id, fraction)
                     if (written - checkedAt >= SPACE_RECHECK_BYTES) {
@@ -1413,15 +1428,30 @@ object Downloads {
                         DownloadStore.requireTransferSpace(context, (total - written).takeIf { it > 0 })
                     }
                 }
-                val partFile = destination.partFile
-                val writeFile = route.writeFile
-                if (partFile != null && writeFile != null) {
-                    writeFile(partFile, onProgress)
-                } else {
-                    destination.openStream(append = resumeOffset > 0L).use { sink ->
-                        route.write(sink, onProgress)
-                    }
+                val transfer = staging(context, id)
+                val staged = route.writeFile?.let { writer ->
+                    DownloadStore.requireTransferSpace(context, null)
+                    transfer.receive("${track.videoId}|${route.mimeType}|${route.extension}|${route.downloadFormat}", writer, onProgress)
                 }
+                val destination = DownloadStore.reserveAndBegin(context, name, route.mimeType)
+                pending = destination
+                if (staged != null) {
+                    // Private storage can take the verified file without a second copy.
+                    val target = destination.partFile
+                    if (target == null || !staged.renameTo(target)) {
+                        destination.openStream().use { sink ->
+                            staged.inputStream().use { input ->
+                                val copied = input.copyTo(sink)
+                                check(copied == staged.length()) { "Incomplete destination" }
+                            }
+                        }
+                    }
+                    transfer.discard()
+                } else {
+                    transfer.discard()
+                    destination.openStream().use { route.write(it, onProgress) }
+                }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 val words = lyrics?.await()
                 val cover = artwork?.await()
                 // Publish only after metadata is part of the file. This keeps
@@ -1435,9 +1465,6 @@ object Downloads {
                 clear(id)
                 Log.d(TAG, "saved $name")
             }
-        } catch (e: java.io.IOException) {
-            pending?.preserveForResume()
-            throw e
         } catch (e: Throwable) {
             pending?.abort()
             throw e
@@ -1530,7 +1557,17 @@ object Downloads {
             describe = "${stream.kbps}kbps ${stream.mimeType}",
             downloadFormat = youtubeDownloadBadge(stream.downloadExtension, stream.kbps),
             write = { sink, onProgress ->
-                Downloader.fetch(track.videoId, stream, quality.maxKbps, requireM4a, sink, onProgress, startOffset = resumeOffsetFromSink(sink))
+                Downloader.fetch(track.videoId, stream, quality.maxKbps, requireM4a, sink, onProgress)
+            },
+            writeFile = { file, progress ->
+                val tagFile = File(file.path + ".etag")
+                val tag = tagFile.takeIf { it.isFile }?.readText()?.takeIf(Downloader::strongTag)
+                val offset = if (tag != null) file.length() else 0L
+                java.io.FileOutputStream(file, offset > 0).use { sink ->
+                    Downloader.fetch(track.videoId, stream, quality.maxKbps, requireM4a, sink, progress,
+                        offset, tag) { tagFile.writeText(it) }
+                }
+                tagFile.delete()
             },
         )
     }
@@ -1544,8 +1581,6 @@ object Downloads {
      * existed, and what the reference addon's extensionless HLS still did.
      */
     /** Returns the verified existing byte length when resuming a file-backed sink, else 0. */
-    private fun resumeOffsetFromSink(sink: java.io.OutputStream): Long =
-        runCatching { (sink as? java.io.FileOutputStream)?.channel?.size() ?: 0L }.getOrDefault(0L)
     private class Kept(val stream: SourceStream, val probe: Downloader.Probe)
 
     /** How to write [kept], or null when it can't be filed where downloads go. */

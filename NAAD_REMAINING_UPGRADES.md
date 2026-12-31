@@ -188,3 +188,10 @@ b = 3,640,676 B, 	b = 173,613 B
 ewestRequestId, clears searchSession, resets _searchLoadingMore, cancels 	opPicksJob, deletes TOP_PICKS_FILE, evicts searchCache, re-runs active query via submitSearch(), and reloads Home. Both startSearchPipeline() and loadMoreSearchResults() verify genAtStart == personalizationGeneration.get() before updating UI or cache.
 - **E2 (DONE):** Coalesced overlapping identical loadLibrary() calls via libraryLoadJob/libraryLoadIdentity in MainViewModel.kt alongside isPowerSaveMode() on onHomeShown() and 1-hour chartsDue freshness window.
 - **Q4 (DONE):** Fixed PowerShell backtick-escaped control characters (\u0007, \u0000) in NAAD-SECURITY.md (pi.github.com, pi.spotify.com, pi.listenbrainz.org, pi.bitchord.kushagrasingh.in,   B RX/TX) and labeled each service as DEVICE OBSERVED or SOURCE REVIEWED.
+### Local follow-up on 92f00e0 (unpublished)
+
+33 prodDebug JVM tests passed across DeliveryPathsTest, E2FeedRefreshTest, FinalFourUpgradesTest, FinalSixUpgradesTest, Q4NetworkPrivacyTest and Q5PersonalizationPrivacyTest. No skips. Earlier device results predate these edits.
+
+- D2 verified interrupted HTTP transfer to temporary storage, byte restoration, network policy and cancellation. Android process death and final MediaStore publication still need device confirmation.
+- E2 verified the production refresh controller with virtual time for uncached Home under metering and power saver, coalescing, timeout, offline and reconnect. Check cold launch, transferred bytes and wakeups on Android.
+- Q4 verified controlled update and listening-service requests with synthetic data and consent changes. See NAAD-SECURITY.md. Full Android traffic capture remains outstanding.

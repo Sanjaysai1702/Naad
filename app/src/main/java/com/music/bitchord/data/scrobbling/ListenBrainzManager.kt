@@ -20,6 +20,7 @@ import com.music.bitchord.data.Http
  * drift apart.
  */
 object ListenBrainzManager {
+    private val submissionClient by lazy { Http.transportClient.newBuilder().followRedirects(false).build() }
     private const val TAG = "ListenBrainzManager"
     private const val API_URL = "https://api.listenbrainz.org/1/submit-listens"
 
@@ -34,13 +35,14 @@ object ListenBrainzManager {
         positionMs: Long,
         durationMsOverride: Long? = null,
         primaryArtistOnly: Boolean = false,
+        client: okhttp3.Call.Factory = submissionClient,
     ): Boolean {
         if (token.isBlank() || song == null) return false
         val durationMs = durationMsOverride ?: parseDurationMs(song.durationText)
         val artist = if (primaryArtistOnly) song.artist.primaryArtist() else song.artist
         val metadata = trackMetadata(artist, song.title, song.albumName, durationMs, "\"position_ms\":$positionMs,")
         val bodyJson = "{\"listen_type\":\"playing_now\",\"payload\":[{$metadata}]}"
-        return post(token, bodyJson, "playing_now") in 200..299
+        return post(token, bodyJson, "playing_now", client) in 200..299
     }
 
     suspend fun submitFinished(
@@ -124,8 +126,12 @@ object ListenBrainzManager {
         token: String,
         bodyJson: String,
         label: String,
+        client: okhttp3.Call.Factory = submissionClient,
     ): Int =
         withContext(Dispatchers.IO) {
+            val settings = com.music.bitchord.data.settings.AppSettings
+            // A pending submission can outlive an opt-out or account switch.
+            if (!settings.listenBrainzEnabled.value || token != settings.listenBrainzToken.value) return@withContext 401
             try {
                 val body = bodyJson.toRequestBody("application/json".toMediaType())
                 val request =
@@ -137,7 +143,7 @@ object ListenBrainzManager {
                         .addHeader("Authorization", "Token $token")
                         .build()
 
-                Http.client.newCall(request).execute().use { resp ->
+                client.newCall(request).execute().use { resp ->
                     if (resp.isSuccessful) {
                         Log.d(TAG, "$label submitted")
                     } else {

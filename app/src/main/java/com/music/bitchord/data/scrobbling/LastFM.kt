@@ -308,6 +308,11 @@ object LastFM {
         sessionKey: String? = null,
         extra: Map<String, String> = emptyMap(),
     ): String {
+        if (method == "track.updateNowPlaying" || method == "track.scrobble") {
+            val settings = com.music.bitchord.data.settings.AppSettings
+            check(settings.lastfmScrobbleEnabled.value && !sessionKey.isNullOrBlank() &&
+                sessionKey == settings.lastfmSessionKey.value) { "Scrobbling disabled or account changed" }
+        }
         val config = runtimeConfig
         val response =
             client.post(config.endpoint) {

@@ -270,8 +270,15 @@ object ScrobbleRetry {
         }
     }
 
-    private suspend fun deliver(event: PendingScrobble): ScrobbleDelivery =
-        when (event.provider) {
+    private suspend fun deliver(event: PendingScrobble): ScrobbleDelivery {
+        // Recheck at dispatch. A queued event may outlive its account or opt-in.
+        val active = when (event.provider) {
+            ScrobbleProvider.LASTFM -> AppSettings.lastfmScrobbleEnabled.value && event.account == lastFmAccount()
+            ScrobbleProvider.LISTENBRAINZ -> AppSettings.listenBrainzEnabled.value && event.account == listenBrainzAccount()
+            ScrobbleProvider.RESONANCE -> AppSettings.resonanceEnabled.value && event.account == resonanceAccount()
+        }
+        if (!active || event.account.isBlank()) return ScrobbleDelivery.Permanent("Consent or account changed")
+        return when (event.provider) {
             ScrobbleProvider.LASTFM ->
                 LastFM
                     .scrobble(
@@ -330,6 +337,7 @@ object ScrobbleRetry {
                 }
             }
         }
+    }
 
     /**
      * Turns a Last.fm failure into a retry decision.

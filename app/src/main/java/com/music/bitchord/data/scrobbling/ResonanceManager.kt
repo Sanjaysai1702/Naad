@@ -54,7 +54,7 @@ object ResonanceManager {
         val scheme = candidate.substring(0, schemeEnd).lowercase()
         if (scheme != "http" && scheme != "https") return ""
         val rest = candidate.substring(schemeEnd + 3)
-        if (rest.isEmpty() || rest.contains(' ') || rest.contains('/')) return ""
+        if (rest.isEmpty() || rest.contains(' ') || rest.any { it in "/@?#" || it == '\\' || it.isISOControl() }) return ""
         return "$scheme://$rest".take(MAX_SERVER_LENGTH)
     }
 
@@ -97,6 +97,7 @@ object ResonanceManager {
         positionMs: Long,
         durationMsOverride: Long? = null,
         primaryArtistOnly: Boolean = false,
+        client: okhttp3.Call.Factory = privateClient,
     ): Boolean {
         if (!isConfigured(server, username, apiKey) || song == null) return false
         val artist = if (primaryArtistOnly) song.artist.primaryArtist() else song.artist
@@ -111,7 +112,7 @@ object ResonanceManager {
             song.albumName?.takeIf { it.isNotBlank() }?.let { append("\"album\":\"${escapeJson(it)}\",") }
             append("\"expires_in\":$expiresIn}")
         }
-        return post(apiKey, nowPlayingUrl(server, username), bodyJson, "nowplaying") in 200..299
+        return post(apiKey, nowPlayingUrl(server, username), bodyJson, "nowplaying", client) in 200..299
     }
 
     /**
@@ -149,9 +150,18 @@ object ResonanceManager {
         return get(apiKey, profileUrl(server, username)) in 200..299
     }
 
-    private suspend fun post(apiKey: String, url: String, bodyJson: String, label: String): Int =
+    private val privateClient by lazy { Http.transportClient.newBuilder().followRedirects(false).build() }
+
+    private suspend fun post(apiKey: String, url: String, bodyJson: String, label: String, client: okhttp3.Call.Factory = privateClient): Int =
         withContext(Dispatchers.IO) {
             try {
+                val settings = com.music.bitchord.data.settings.AppSettings
+                val host = normalizeServer(settings.resonanceServer.value)
+                val user = settings.resonanceUsername.value
+                if (!settings.resonanceEnabled.value || apiKey != settings.resonanceApiKey.value ||
+                    !url.startsWith("https://") || url !in setOf(listensUrl(host, user), nowPlayingUrl(host, user))) {
+                    return@withContext 401
+                }
                 val body = bodyJson.toRequestBody("application/json".toMediaType())
                 val request =
                     Request
@@ -162,7 +172,7 @@ object ResonanceManager {
                         .addHeader("Authorization", "Bearer $apiKey")
                         .build()
 
-                Http.transportClient.newCall(request).execute().use { resp ->
+                client.newCall(request).execute().use { resp ->
                     if (!resp.isSuccessful) {
                         Log.w(TAG, "resonance $label failed: ${resp.code}")
                     } else {
@@ -178,6 +188,7 @@ object ResonanceManager {
 
     private suspend fun get(apiKey: String, url: String): Int =
         withContext(Dispatchers.IO) {
+            if (!url.startsWith("https://")) return@withContext 401
             try {
                 val request =
                     Request
@@ -187,7 +198,7 @@ object ResonanceManager {
                         .addHeader("Authorization", "Bearer $apiKey")
                         .build()
 
-                Http.transportClient.newCall(request).execute().use { resp ->
+                privateClient.newCall(request).execute().use { resp ->
                     if (!resp.isSuccessful) {
                         Log.w(TAG, "resonance credential check failed: ${resp.code}")
                     }

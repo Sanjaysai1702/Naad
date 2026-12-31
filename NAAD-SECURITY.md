@@ -7,7 +7,7 @@
 - YouTube playlist import already requires HTTPS, an exact recognized host, no credentials or custom port, and a valid playlist ID. Other input paths still need review.
 - Release minification is already enabled. Test a signed release to verify retention rules and app behavior.
 - Local Gradle properties and keystores are ignored. Keep secret values out of BuildConfig and packaged resources. A full source, dependency and history secret scan is pending.
-- No runtime traffic audit or device privacy verification has been completed.
+- For current runtime coverage and remaining gaps see the network inventory below.
 
 AuthStore now uses encrypted-only preferences for its session cookies and integration secrets. If secure storage cannot initialize, reads return no credential and writes do not persist. The legacy plaintext credential preference file is deleted rather than migrated. Existing users of that fallback will need to reconnect the affected integrations. Last.fm credentials entered via build configuration are no longer embedded in the APK. Runtime values remain supported through AuthStore.
 
@@ -25,12 +25,12 @@ The desktop client now records the TLS leaf certificate fingerprint after the ex
 
 Rollback: At the user's request, the experimental TLS listener, desktop certificate pinning, certificate enrollment, and API-key edits were reverted. The prior Connect transport and upstream API configuration are back. General Android cleartext restrictions remain in source and Connect interoperability has not been verified after the rollback. Earlier TLS transition notes describe superseded work.
 
-## v57 Network Privacy Inventory (Q4 Reconciliation)
+## Network privacy inventory for the v57 upgrade branch
 
 Evidence categories used below:
-- **DEVICE OBSERVED**: Realme 7 (`RMX2151`, Android 12, `uid=10489`) socket/logcat check — all remote sockets on port `443` (`usesCleartextTraffic="false"` in merged release manifest), 15s idle `0 B` RX / `0 B` TX, `Q2_LOGCAT_CLEAN`.
-- **CONTROLLED-TEST VERIFIED**: JVM unit tests (`Q4NetworkPrivacyTest`, `Q5PersonalizationPrivacyTest`, `E2FeedRefreshTest`, `FinalFourUpgradesTest`) using `MockWebServer` / loopback `ServerSocket` and synthetic inputs.
-- **SOURCE REVIEWED**: Static inspection of client code and build defaults; live third-party TLS payload inspection was not performed.
+- **PREVIOUS DEVICE OBSERVATION** Realme 7 (`RMX2151`, Android 12, `uid=10489`) socket/logcat check — all remote sockets on port `443` (`usesCleartextTraffic="false"` in merged release manifest), 15s idle `0 B` RX / `0 B` TX, `Q2_LOGCAT_CLEAN`.
+- **CONTROLLED TESTS** JVM unit tests (`Q4NetworkPrivacyTest`, `Q5PersonalizationPrivacyTest`, `E2FeedRefreshTest`, `FinalFourUpgradesTest`) using `MockWebServer` / loopback `ServerSocket` and synthetic inputs.
+- **SOURCE REVIEW** Static inspection of client code and build defaults; live third-party TLS payload inspection was not performed.
 
 | Service | Destination | Purpose | Trigger | Data Categories | Optional | Disabled Behavior | Verification |
 |---|---|---|---|---|---|---|---|
@@ -42,4 +42,19 @@ Evidence categories used below:
 | Update checker | `api.github.com` (`Sanjaysai1702/Naad`) | Check newer Naad release | Launch (if enabled) or manual check | App version | Yes | Toggle `Check for updates on launch` stops startup requests | SOURCE REVIEWED |
 | Scrobbling / Presence / Discord | `ws.audioscrobbler.com`, `api.listenbrainz.org`, `discord.com`, `api.bitchord.kushagrasingh.in` | Optional integrations | User opt-in / API keys | Track metadata | Yes | Disabled by default (`LASTFM_*`, `LISTEN_TOGETHER_SERVER`, `ADDON_AUTH_SERVER` blank `""`) | SOURCE REVIEWED |
 
-**Remaining limitation:** No TLS-intercepting proxy body inspection was run against live third-party provider responses. This document does not claim universal privacy guarantees.
+**Evidence boundary** — No TLS-intercepting proxy body inspection was run against live third-party provider responses. This document does not claim universal privacy guarantees.
+
+### Local follow-up for Q4
+
+The table above is a source inventory. The previous Realme observation belongs to an earlier build. A connection on port 443 does not identify its transmitted fields. No live personal account is needed to repeat these controlled checks.
+
+| Path | What the test observes | Limits |
+|---|---|---|
+| Launch update check | Real release check constructs an unauthenticated GitHub request when enabled. The disabled path returns before dispatch. Metadata redirects are disabled. | A synthetic response replaces GitHub. This does not install an APK. |
+| ListenBrainz | The production now-playing builder supplies a token header and track metadata. Opt-out or a stale token blocks dispatch. | Controlled transport. No provider account or real song is used. |
+| Resonance | The production builder checks opt-in, HTTPS destination, user and credential before sending. A foreign origin, sign-out or opt-out prevents use of the saved credential. | Synthetic server and simulated response. |
+| Local recommendations | Controller tests switch off listening-based ranking and reject prior continuations. | Signed-in provider history and recommendations have separate controls. |
+| Download recovery | One local synthetic server receives a range and a representation validator. Private staging stores the partial bytes, format identity and validator. | Provider credentials and signed media URLs are excluded from the transfer checkpoint. |
+| Queued scrobbles | Source review covers account and opt-in rechecks at dispatch for Last.fm, ListenBrainz and Resonance. | Sending a request already accepted by a provider cannot be undone. |
+
+The tests use controlled endpoints or intercept a request before it leaves the client. They do not certify all network traffic. Google sign-in, provider search, lyrics, artwork, optional add-ons, redirects outside the tested clients, and idle traffic on a physical device still need observation on this exact build for a device-wide claim. User-configured services may introduce additional destinations. Never publish request bodies or credentials in test reports.

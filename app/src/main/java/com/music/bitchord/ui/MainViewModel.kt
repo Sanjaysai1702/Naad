@@ -1594,6 +1594,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         startSuggestPipeline()
         loadHome()
+        viewModelScope.launch {
+            var connected = isNetworkOnline()
+            AppSettings.meteredConnection.collect { metered ->
+                val online = metered != null && isNetworkOnline()
+                if (online && !connected) {
+                    feedRefreshController.onReconnect()
+                    if (_home.value is UiState.Error) loadHome()
+                    if (_library.value is UiState.Error && _signedIn.value) loadLibrary()
+                }
+                connected = online
+            }
+        }
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
         // Home's own requests, to the same host, for a page not yet opened.
@@ -1649,7 +1661,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // A leftover APK only means "Install Now" for the session that
             // downloaded it — see AppUpdateChecker.clearCache.
             AppUpdateChecker.clearCache(getApplication())
-            if (AppSettings.autoUpdateCheck.value) AppUpdateChecker.check()
+            AppUpdateChecker.check()
         }
         viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             ListeningStats.personalizationRevision.drop(1).collect {
@@ -1698,9 +1710,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Feed.HOME !in _refreshing.value) {
             val identity = listenerKey()
             feedRefreshController.trigger(viewModelScope, FeedRefreshController.Kind.CHARTS, identity, manual = false, hasCachedData = true) {
-                homeCheckMs = android.os.SystemClock.elapsedRealtime()
-                refresh(Feed.HOME)
-                withTimeoutOrNull(30_000L) { _home.first { it !is UiState.Loading } } is UiState.Success
+                val refresh = feedRefreshController.loadScreen(viewModelScope, FeedRefreshController.Kind.HOME,
+                    identity, true, false, {}) { refreshHome(identity) }
+                refresh?.join()
+                refresh != null && !chartsDue(android.os.SystemClock.elapsedRealtime(), homeCheckMs)
             }
             return
         }
@@ -1776,6 +1789,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * experience than the stale content it replaces.
      */
     fun refresh(feed: Feed) {
+        if (feed in _refreshing.value) return
+        if (feed == Feed.HOME && _selectedHomeChip.value == null) {
+            loadHome(manual = true)
+            return
+        }
+        if (feed == Feed.LIBRARY) {
+            loadLibrary(manual = true)
+            return
+        }
         if (feed in _refreshing.value || (feed == Feed.HOME && _homePendingShelves.value > 0)) return
         if ((feed == Feed.LIBRARY || feed == Feed.MIXES) && !_signedIn.value) return
         val identity = listenerKey()
@@ -1792,7 +1814,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             _home.value is UiState.Success) refresh(Feed.HOME)
                         fetchExplore()
                     }
-                    Feed.LIBRARY -> fetchLibrary(identity)
+                    Feed.LIBRARY -> loadLibrary(manual = true)
                     Feed.MIXES -> fetchMixes(identity)
                 }
             } finally {
@@ -1923,13 +1945,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadHome(manual: Boolean = false) {
         val identity = listenerKey()
         val hasCached = _home.value is UiState.Success
-        feedRefreshController.trigger(
-            scope = viewModelScope,
-            kind = FeedRefreshController.Kind.HOME,
-            accountId = identity,
-            manual = manual,
-            hasCachedData = hasCached,
+        feedRefreshController.loadScreen(
+            viewModelScope, FeedRefreshController.Kind.HOME, identity, hasCached, manual,
+            unavailable = { offline ->
+                if (identity == listenerKey() && _home.value !is UiState.Success) {
+                    _homePendingShelves.value = 0
+                    _homeRecentlyPlayedLoading.value = false
+                    _home.value = UiState.Error(text(if (offline) R.string.no_internet_connection else R.string.something_went_wrong))
+                }
+            },
         ) {
+            if (hasCached) {
+                _refreshing.value = _refreshing.value + Feed.HOME
+                try { return@loadScreen refreshHome(identity) }
+                finally { _refreshing.value = _refreshing.value - Feed.HOME }
+            }
             localMixes = emptyList()
             recentReleases = emptyList()
             homeCheckMs = android.os.SystemClock.elapsedRealtime()
@@ -1940,7 +1970,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             clearHomeChip()
             _homeLoadingMore.value = false
             _homeRecentlyPlayedLoading.value = _signedIn.value
-            _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
+            val supplements = if (!manual && (isPowerSaveMode() || isNetworkMetered())) emptyList()
+                else YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS
+            _homePendingShelves.value = 1 + supplements.size
             loadTopPicks(identity, rebuild = false)
             coroutineScope {
             launch {
@@ -1975,7 +2007,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                 }
             }
-            YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
+            supplements.forEach { browseId ->
                 launch {
                     try {
                         YtMusicRepository.homeSupplement(browseId).onSuccess { shelves ->
@@ -2265,12 +2297,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Refreshes the core feed without blanking the current Play page first. */
     private suspend fun refreshHome(identity: String?) = coroutineScope {
         val generation = homeLoadGeneration.get()
-        homeCheckMs = android.os.SystemClock.elapsedRealtime()
         val recent = if (_signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
         // Top Picks keeps to its hour; a pull refreshes the feed, not the
         // picks, unless the hour has already turned over.
         if (topPicksJob?.isActive != true) loadTopPicks(identity, rebuild = false)
-        YtMusicRepository.home().onSuccess { feed ->
+        val response = YtMusicRepository.home().onSuccess { feed ->
             if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
             homeContinuation = feed.continuation
             if (feed.chips.isNotEmpty()) _homeChips.value = feed.chips
@@ -2296,7 +2327,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         recent?.await()?.onSuccess { shelf ->
             if (isCurrentHomeLoad(identity, generation)) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
         }
-        if (isCurrentHomeLoad(identity, generation)) addLocalMixes(identity, generation)
+        val updated = response.isSuccess && isCurrentHomeLoad(identity, generation)
+        if (updated) {
+            homeCheckMs = android.os.SystemClock.elapsedRealtime()
+            addLocalMixes(identity, generation)
+        }
+        updated
     }
 
     /**
@@ -2412,20 +2448,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         libraryLoadIdentity = identity
         val hasCached = _library.value is UiState.Success
         if (!hasCached) _library.value = UiState.Loading
-        val job = feedRefreshController.trigger(
-            scope = viewModelScope,
-            kind = FeedRefreshController.Kind.LIBRARY,
-            accountId = identity,
-            manual = manual,
-            hasCachedData = hasCached,
+        val job = feedRefreshController.loadScreen(
+            viewModelScope, FeedRefreshController.Kind.LIBRARY, identity, hasCached, manual,
+            unavailable = { offline ->
+                if (identity == listenerKey() && _library.value is UiState.Loading)
+                    _library.value = UiState.Error(text(if (offline) R.string.no_internet_connection else R.string.something_went_wrong))
+            },
         ) {
-            fetchLibrary(identity)
-            _library.value is UiState.Success
+            if (hasCached) _refreshing.value = _refreshing.value + Feed.LIBRARY
+            try { fetchLibrary(identity) }
+            finally { _refreshing.value = _refreshing.value - Feed.LIBRARY }
         }
         if (job != null) libraryLoadJob = job
     }
 
-    private suspend fun fetchLibrary(identity: String?) {
+    private suspend fun fetchLibrary(identity: String?): Boolean {
         val next = YtMusicRepository.library().fold(
             onSuccess = { page ->
                 // Liked Music is published with just its first page on the tab;
@@ -2438,7 +2475,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             },
             onFailure = { UiState.Error(it.friendly()) },
         )
-        if (identity == listenerKey()) _library.value = next
+        if (identity != listenerKey()) return false
+        if (next is UiState.Success || _library.value !is UiState.Success) _library.value = next
+        return next is UiState.Success
     }
 
     /**

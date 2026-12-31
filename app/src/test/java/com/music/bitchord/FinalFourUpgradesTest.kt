@@ -117,7 +117,7 @@ class FinalFourUpgradesTest {
     @Test
     fun `D2 fetchResumableFile treats matching 416 as already complete`() = runBlocking {
         val (server, _, stop) = startOneShotServer {
-            Triple(416, listOf("Content-Range" to "bytes */1000"), ByteArray(0))
+            Triple(416, listOf("Content-Range" to "bytes */1000", "ETag" to "\"stable\""), ByteArray(0))
         }
         val temp = File.createTempFile("naad_d2_416_", ".part")
         try {
@@ -126,6 +126,7 @@ class FinalFourUpgradesTest {
                 url = "http://127.0.0.1:${server.localPort}/track",
                 partFile = temp,
                 expectedTotal = 1000L,
+                expectedEtag = "\"stable\"",
             )
             assertEquals(1000L, total)
         } finally {

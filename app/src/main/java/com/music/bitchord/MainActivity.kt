@@ -3707,7 +3707,7 @@ private fun BitChordApp(
                                     },
                                     onItemLongPress = onShelfLongPress,
                                     onRetry = {
-                                        selectedHomeChip?.let(viewModel::selectHomeChip) ?: viewModel.loadHome()
+                                        selectedHomeChip?.let(viewModel::selectHomeChip) ?: viewModel.loadHome(manual = true)
                                     },
                                     refreshing = MainViewModel.Feed.HOME in refreshing,
                                     onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
@@ -4026,7 +4026,7 @@ private fun BitChordApp(
                                         )
                                     },
                                     onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                    onRetry = viewModel::loadLibrary,
+                                    onRetry = { viewModel.loadLibrary(manual = true) },
                                     refreshing = MainViewModel.Feed.LIBRARY in refreshing,
                                     onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
                                     pullState = libraryPull,

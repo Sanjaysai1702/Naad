@@ -34,6 +34,7 @@ class DownloadRecoveryWorker(
         // This process is already draining (or just asked to): nothing to
         // recover, and no second foreground notification for an ordinary tap.
         if (Downloads.serviceDrainingHere()) return Result.success()
+        if (!com.music.bitchord.data.settings.AppSettings.downloadsAllowedNow) return Result.retry()
         return runCatching {
             setForeground(foregroundInfo())
             ContextCompat.startForegroundService(
